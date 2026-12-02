@@ -3,12 +3,18 @@ import { ImportJob, ColumnMapping, PreviewData } from '../types/import';
 import { Platform, PlatformRequest } from '../types/platform';
 import { Sale, CreateSale, SalesSummary, SalesFilter } from '../types/sale';
 import { DashboardSummary, YoYComparison, SeasonalPerformance, DashboardData } from '../types/dashboard';
-import { AuthResponse, LoginRequest, RegisterRequest } from '../types/auth';
+import { AuthResponse, LoginRequest, RegisterRequest, SsoProvider } from '../types/auth';
 import { User } from '../types/user';
 
 export interface IAuthPort {
     register(data: RegisterRequest): Promise<AuthResponse>;
     login(data: LoginRequest): Promise<AuthResponse>;
+    /** Enabled external identity providers; empty when SSO is not configured. */
+    getSsoProviders(): Promise<SsoProvider[]>;
+    /** Absolute URL that starts the provider's sign-in (full-page navigation, not XHR). */
+    getSsoLoginUrl(providerName: string): string;
+    /** Redeems the single-use code from the SSO callback for a JWT. */
+    exchangeSsoCode(code: string): Promise<AuthResponse>;
 }
 
 export interface IBookPort {

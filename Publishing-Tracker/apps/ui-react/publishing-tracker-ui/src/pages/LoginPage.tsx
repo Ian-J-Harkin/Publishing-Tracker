@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import '../pages/LoginPage.css';
 import { useDependencies } from '../context/DependencyContext';
 import { getApiErrorMessage } from '../utils/apiError';
-import { LoginRequest } from '../types/auth';
+import { LoginRequest, SsoProvider } from '../types/auth';
 
 const LoginPage = () => {
     const { auth: authPort } = useDependencies();
@@ -13,8 +13,18 @@ const LoginPage = () => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [ssoProviders, setSsoProviders] = useState<SsoProvider[]>([]);
     const { login } = useAuth();
     const navigate = useNavigate();
+
+    // SSO buttons are optional: render none if SSO is not configured or the call fails.
+    useEffect(() => {
+        let active = true;
+        authPort.getSsoProviders()
+            .then((providers) => { if (active) setSsoProviders(providers); })
+            .catch(() => { if (active) setSsoProviders([]); });
+        return () => { active = false; };
+    }, [authPort]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -75,6 +85,22 @@ const LoginPage = () => {
                         {loading ? 'Logging in...' : 'Login'}
                     </button>
                 </form>
+
+                {ssoProviders.length > 0 && (
+                    <div className="sso-section" data-cy="sso-section">
+                        <div className="sso-divider"><span>or</span></div>
+                        {ssoProviders.map((provider) => (
+                            <a
+                                key={provider.name}
+                                href={authPort.getSsoLoginUrl(provider.name)}
+                                className="sso-button"
+                                data-cy={`sso-${provider.name}`}
+                            >
+                                Continue with {provider.displayName}
+                            </a>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     );

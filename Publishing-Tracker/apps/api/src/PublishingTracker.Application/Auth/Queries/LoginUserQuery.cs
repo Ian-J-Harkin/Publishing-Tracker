@@ -25,7 +25,7 @@ public class LoginUserQueryHandler : IRequestHandler<LoginUserQuery, Result<Auth
     {
         var user = await _queries.FirstOrDefaultAsync(_context.Users.Where(u => u.Email == request.Email), cancellationToken);
 
-        if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash, hashType: BCrypt.Net.HashType.SHA256))
+        if (user == null || user.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash, hashType: BCrypt.Net.HashType.SHA256))
         {
             return Result<AuthResponse>.Failure("Invalid email or password.");
         }

@@ -16,3 +16,8 @@ export interface RegisterRequest {
     firstName: string;
     lastName: string;
 }
+
+export interface SsoProvider {
+    name: string;
+    displayName: string;
+}

@@ -9,6 +9,7 @@ using PublishingTracker.Api.Endpoints;
 using PublishingTracker.Application;
 using PublishingTracker.Infrastructure;
 using PublishingTracker.Api.Middleware;
+using PublishingTracker.Api.Sso;
 using System.Text;
 using PublishingTracker.Infrastructure.Configuration;
 using PublishingTracker.Infrastructure.Persistence;
@@ -80,8 +81,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-        
-    });
+
+    })
+    // Phase 7: federated SSO login. Providers register only when configured; the API still issues its own JWT.
+    .AddSso(builder.Configuration, builder.Environment);
 
 
 builder.Services.AddAuthorization();
@@ -201,6 +204,7 @@ app.UseAuthorization();
 app.UseRoleValidation();
 
 app.MapAuthEndpoints();
+app.MapSsoEndpoints();
 app.MapBookEndpoints();
 app.MapSalesEndpoints();
 app.MapPlatformEndpoints();

@@ -33,6 +33,10 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
         if (user == null)
             return Result<bool>.Failure("User not found");
 
+        // SSO-only users have no password to verify against.
+        if (user.PasswordHash is null)
+            return Result<bool>.Failure("This account signs in with an external provider and has no password to change.");
+
         // Verify old password
         if (!BCrypt.Net.BCrypt.Verify(request.OldPassword, user.PasswordHash, false, BCrypt.Net.HashType.SHA256))
         {

@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const SsoCallbackPage = lazy(() => import('./pages/SsoCallbackPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const BookListPage = lazy(() => import('./pages/BookListPage'));
 const AddBookPage = lazy(() => import('./pages/AddBookPage'));
@@ -36,6 +37,7 @@ function App() {
                     <Route path="/" element={<Navigate to="/login" />} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/auth/sso/callback" element={<SsoCallbackPage />} />
                     <Route element={<MainLayout />}>
                         <Route path="/dashboard" element={<DashboardPage />} />
                         <Route path="/books" element={<BookListPage />} />
