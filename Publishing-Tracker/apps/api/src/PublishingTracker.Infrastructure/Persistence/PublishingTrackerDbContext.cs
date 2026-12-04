@@ -27,6 +27,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     }
 
     public DbSet<User> Users { get; set; }
+    public DbSet<UserExternalLogin> UserExternalLogins { get; set; }
     public DbSet<Book> Books { get; set; }
     public DbSet<Edition> Editions { get; set; }  // ✅ ADD THIS
     public DbSet<PlatformEditionMetadata> PlatformEditionMetadata { get; set; }  // ✅ ADD THIS
@@ -36,6 +37,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     public DbSet<RagDocumentChunk> RagDocumentChunks { get; set; }
 
     IQueryable<User> IApplicationDbContext.Users => Users;
+    IQueryable<UserExternalLogin> IApplicationDbContext.UserExternalLogins => UserExternalLogins;
     IQueryable<Book> IApplicationDbContext.Books => Books;
     IQueryable<Edition> IApplicationDbContext.Editions => Editions;
     IQueryable<PlatformEditionMetadata> IApplicationDbContext.PlatformEditionMetadata => PlatformEditionMetadata;
@@ -53,6 +55,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         modelBuilder.ApplyConfiguration(new EditionConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformEditionMetadataConfiguration());
         modelBuilder.ApplyConfiguration(new RagDocumentChunkConfiguration());
+        modelBuilder.ApplyConfiguration(new UserExternalLoginConfiguration());
 
         // ═══════════════════════════════════════════════════════════════
         // Sale Configuration

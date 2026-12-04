@@ -310,6 +310,7 @@ Additional documentation available in `docs/`:
 - [Database Schema](Docs_gemini/DATABASE_SCHEMA.md)
 - [Development Guide](Docs_gemini/DEVELOPMENT_GUIDE.md)
 - [Azure Deployment Guide](Docs_gemini/Azure_Deployment_Guide.md)
+- **Sign-in with Google / Microsoft (SSO, Phase 7):** optional and off until provider credentials are configured. Design and status: [Phase-7-SSO-Federated-Login.md](docs/Phase-7-SSO-Federated-Login.md) (Steps 7.1–7.2 done; Step 7.3 Profile-page linking is next). Using it: [MCP-User-Guide.md §2.1](docs/MCP-User-Guide.md#21-signing-in-with-sso-phase-7). Configuring and deploying it: [Deployment-and-Operations-Guide.md §8](docs/Deployment-and-Operations-Guide.md#8-sso-federated-login-phase-7). Testing it: [MCP-Testing-Guide.md §11](docs/MCP-Testing-Guide.md#11-phase-7-sso-federated-login-verification-36-api-tests--5-react-tests) and [Human-User-Testing-Walkthrough.md Step 9](docs/Human-User-Testing-Walkthrough.md#step-9-sso-federated-login-phase-7).
 
 ---
 

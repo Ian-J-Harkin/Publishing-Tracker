@@ -5,6 +5,7 @@ namespace PublishingTracker.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     IQueryable<User> Users { get; }
+    IQueryable<UserExternalLogin> UserExternalLogins { get; }
     IQueryable<Book> Books { get; }
     IQueryable<Edition> Editions { get; }
     IQueryable<PlatformEditionMetadata> PlatformEditionMetadata { get; }

@@ -1,10 +1,10 @@
 # PublishingTracker MCP & Agent — Testing & Verification Guide
 
-This guide details how to verify, test, and troubleshoot the **PublishingTracker MCP Server** (`/mcp` inside `PublishingTracker.Api`), **PublishingTracker.Agent** (`POST /api/agent/query`), **PublishingTracker.Rag**, the **Phase 5** evaluation suite (`PublishingTracker.Evals`), and **Phase 6** deployment/security checks across **Phases 0–6 (Complete)**. See also the end-to-end manual test playbook in [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md).
+This guide details how to verify, test, and troubleshoot the **PublishingTracker MCP Server** (`/mcp` inside `PublishingTracker.Api`), **PublishingTracker.Agent** (`POST /api/agent/query`), **PublishingTracker.Rag**, the **Phase 5** evaluation suite (`PublishingTracker.Evals`), **Phase 6** deployment/security checks across **Phases 0–6 (Complete)**, and **Phase 7** SSO federated login (Steps 7.1–7.2). See also the end-to-end manual test playbook in [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md).
 
 ---
 
-## 1. Test Architecture & Coverage (`186/186` Implemented Tests Passing)
+## 1. Test Architecture & Coverage (`222/222` Implemented Tests Passing)
 
 | Test Assembly / Filter | Phase Coverage | Count | Test Approach |
 |---|---|---:|---|
@@ -14,8 +14,9 @@ This guide details how to verify, test, and troubleshoot the **PublishingTracker
 | `Phase3EvidenceAndValidationTests` (`PublishingTracker.Agent.Tests`) | Phase 3 Linked `EvidenceLedger`, Stage 2 Repair & Strict Output Validation | `22` | Deterministic `ScriptedChatClient` + stub MCP/DTO responses (`0` external API spend) |
 | `Phase4RagRetrievalAndIsolationTests` (`PublishingTracker.Agent.Tests`) | Phase 4 RAG VectorMath, Markdown Chunker, Ingestion, Embeddings, Retrieval, Composite Provider Isolation & Prompt-Injection Defense | `16` | Deterministic `DeterministicTestEmbeddingGenerator`, EF InMemory/Npgsql double, and `CompositeToolProvider` stubs |
 | `Phase6DeploymentAndSecurityTests` (`PublishingTracker.Agent.Tests`) | Phase 6 Container Security, `AllowInsecureInternalHttp` Production Guard, `IsEndpointTrusted`, 32-byte `Jwt:Key`, `gemini` / `/run/secrets` & `*_FILE` resolution, `UserSecretsId`, blank `appsettings.json` secrets gate, `DevelopmentCatalogSeeder`, and `HealthProbe` | `25` *(executions across 14 methods)* | Unit and loopback TCP integration tests covering environment guards, secret mounts, user secrets, zero committed secrets, endpoint allowlists, bearer forwarding, demo seeding, and console healthcheck probing |
+| `Phase7SsoTests` (`PublishingTracker.Api.Tests`) | Phase 7 SSO: `FederatedLoginCommand` account-linking rules, `InMemorySsoCodeStore` single-use/expiry, `SsoOptions` fail-fast validation, OIDC claim mapping, and `/api/auth/sso/*` endpoints | `36` *(executions across 29 methods)* | EF InMemory unit tests + `TestWebAppFactory` / `SsoTestWebAppFactory` integration (no live identity provider) |
 | `PublishingTracker.Evals` | Phase 5 Layer 1 (30 deterministic golden/evaluator tests), Layer 2 (4 real `pgvector` & multi-tenant tests), Layer 3 (5 opt-in live smoke & baseline tests) | `39` | Deterministic evaluators + PostgreSQL `pgvector` fixture (port 5435 / `TEST_POSTGRES_CONNECTION`) + opt-in live smoke tests |
-| **Total Implemented CI Suite** | **Phases 0–6** | **`186`** | **100% deterministic offline & PostgreSQL integration (`Category!=LiveEval` = 181 tests; `Category=LiveEval` = 5 opt-in tests)** |
+| **Total Implemented CI Suite** | **Phases 0–7** | **`222`** | **100% deterministic offline & PostgreSQL integration (`Category!=LiveEval` = 217 tests; `Category=LiveEval` = 5 opt-in tests)** |
 
 The MCP integration tests run against `TestWebAppFactory` with a real `ModelContextProtocol.Client.McpClient` over Streamable HTTP:
 
@@ -50,7 +51,7 @@ To prove non-model-controlled tenant isolation, the test fixture seeds a determi
 
 ## 2. Automated Test Execution
 
-### Running All Implemented Tests (Phases 0–6 — `186/186` Total, `181/181` CI Non-Live Filter)
+### Running All Implemented Tests (Phases 0–7 — `222/222` Total, `217/217` CI Non-Live Filter)
 Run the CI solution test suite using standard `dotnet test` flags for clean Windows execution:
 
 ```powershell
@@ -60,7 +61,7 @@ dotnet test Publishing-Tracker/apps/api/PublishingTracker.Api.sln `
 ```
 
 **Expected Output:**
-- `PublishingTracker.Api.Tests.dll`: `Passed! - Failed: 0, Passed: 64, Skipped: 0, Total: 64`
+- `PublishingTracker.Api.Tests.dll`: `Passed! - Failed: 0, Passed: 100, Skipped: 0, Total: 100` (including `36/36` Phase 7 SSO tests)
 - `PublishingTracker.Agent.Tests.dll`: `Passed! - Failed: 0, Passed: 83, Skipped: 0, Total: 83` (including `16/16` Phase 4 RAG tests and `25/25` Phase 6 deployment/security tests)
 - `PublishingTracker.Evals.dll`: `Passed! - Failed: 0, Passed: 34, Skipped: 0, Total: 34` (30 Layer 1 deterministic + 4 Layer 2 real pgvector integration; 5 `Category=LiveEval` tests run separately when opted in, for `39` total in `PublishingTracker.Evals`)
 
@@ -89,6 +90,12 @@ dotnet test Publishing-Tracker/apps/api/tests/PublishingTracker.Evals --filter "
 
 # Phase 6: Container security, AllowInsecureInternalHttp guard, 32-byte JWT, UserSecretsId, /run/secrets, appsettings check, HealthProbe (25 tests)
 dotnet test Publishing-Tracker/apps/api/PublishingTracker.Api.sln --no-restore --filter "FullyQualifiedName~Phase6"
+
+# Phase 7: SSO account linking, one-time code store, options validation & SSO endpoints (36 tests)
+dotnet test Publishing-Tracker/apps/api/tests/PublishingTracker.Api.Tests --no-restore --filter "FullyQualifiedName~Phase7SsoTests"
+
+# Phase 7: React login buttons & SSO callback page (5 Jest tests; run from apps/ui-react/publishing-tracker-ui)
+npx jest src/pages/__tests__/Sso.test.tsx
 ```
 
 *(Note: `Phase1McpAndCatalogueTests` contains 8 test methods, with `McpClient_InvalidArguments_ReturnsActionableErrors` running as an xUnit theory with 6 test cases, totaling 13 executions.)*
@@ -466,3 +473,60 @@ dotnet test Publishing-Tracker/apps/api/tests/PublishingTracker.Agent.Tests `
     - Verifies `<UserSecretsId>` assembly attribute metadata is present on `PublishingTracker.Agent` for `dotnet user-secrets` workflows.
 14. `AppSettingsJson_ContainsNoCommittedCredentialsOrJwtSigningKeys`:
     - Verifies committed [appsettings.json](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/appsettings.json) contains blank `ConnectionStrings` (`DefaultConnection`, `NeonConnection`, and no `AzureConnection` secret) and blank `Jwt:Key`.
+
+---
+
+## 11. Phase 7 SSO Federated Login Verification (`36` API Tests + `5` React Tests)
+
+Specified in [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md) ([Phase7SsoTests.cs](../Publishing-Tracker/apps/api/tests/PublishingTracker.Api.Tests/Phase7SsoTests.cs) in `PublishingTracker.Api.Tests`; [Sso.test.tsx](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/pages/__tests__/Sso.test.tsx) in the React UI). None of these tests contact a real identity provider; the live Google round trip is a manual check in [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md) Step 9 Part B.
+
+```powershell
+# API: 36 Phase 7 tests
+dotnet test Publishing-Tracker/apps/api/tests/PublishingTracker.Api.Tests --filter "FullyQualifiedName~Phase7SsoTests"
+
+# React: 5 SSO tests
+cd Publishing-Tracker/apps/ui-react/publishing-tracker-ui
+npx jest src/pages/__tests__/Sso.test.tsx
+```
+
+### Verified Scenarios
+
+**`FederatedLoginCommandTests`** (account resolution rules, spec §2)
+1. `NewIdentity_CreatesSsoOnlyUserAndLink`: an unknown identity creates a `User` with `PasswordHash = null` and one `UserExternalLogin` row keyed on `(Issuer, Subject)`.
+2. `FirstUserEver_BecomesAdmin`: the first user created through SSO becomes `Admin`, matching password registration.
+3. `ExistingLink_SignsInSameUser_EvenIfEmailChanged`: identity is matched on `(iss, sub)`, not email; no duplicate user or link is created.
+4. `VerifiedEmail_WithLinkingAllowed_LinksExistingAccount`: with `AllowEmailLinking = true` and `email_verified = true`, the identity links to the existing password account.
+5. `EmailCollision_WithoutTrust_IsRefused` *(2 cases)*: unverified email, or a provider with linking disabled, is refused with `email_in_use` and no link is created (the "nOAuth" account-takeover guard).
+6. `MissingEmail_IsRefused`: `email_missing`.
+7. `SignupDisabled_RefusesUnknownIdentity`: `AllowSignup = false` gives `signup_disabled` and creates no user.
+8. `MissingIssuerOrSubject_IsRefused` *(2 cases)*: `sso_failed`.
+9. `PasswordLogin_ForSsoOnlyUser_FailsWithoutThrowing`: `LoginUserQuery` returns *Invalid email or password.* for a null hash instead of throwing.
+
+**`InMemorySsoCodeStoreTests`** (one-time code)
+10. `Code_RedeemsOnce`: the second redeem of the same code fails (atomic `TryRemove`).
+11. `Code_IsUrlSafeAndUnique`: 43-character base64url codes (32 random bytes).
+12. `ExpiredCode_IsRejected`: a code is refused after its 60-second lifetime (controlled clock).
+13. `UnknownCode_IsRejected` *(2 cases)*.
+
+**`SsoOptionsTests`** (fail-fast configuration and claim mapping)
+14. `NoProviders_IsValid` / `EmptyProvider_IsDisabledNotInvalid`: the shipped empty template leaves SSO off without failing startup.
+15. `ConfiguredProvider_IsValid`.
+16. `InvalidProviderKey_IsRejected` *(2 cases)*: keys must match `^[a-z0-9-]{1,32}$`.
+17. `MissingCallback_IsRejected`, `HttpCallback_AllowedOnlyInDevelopment`, `HttpAuthority_IsRejected`, `PartialProvider_IsRejected`.
+18. `ClaimMapping_ReadsOidcClaims` *(4 cases)*: `sub`, `iss`, `email`, `given_name`, `family_name` and `email_verified` (`true`/`True`/`false`/absent).
+
+**Endpoint integration** (`TestWebAppFactory` with SSO off; `SsoTestWebAppFactory` with a fake Google provider configured)
+19. `SsoEndpointsWithoutProvidersTests`: `/api/auth/sso/providers` returns `[]`; `/api/auth/sso/google/login` returns `404`.
+20. `Providers_ListsConfiguredProvider`, `Login_UnknownProvider_Returns404`.
+21. `Complete_WithoutExternalCookie_RedirectsWithError`: redirects to the configured UI callback with `?error=sso_failed`.
+22. `Exchange_UnknownCode_Returns400`.
+23. `Exchange_ValidCode_ReturnsWorkingJwt_AndCannotBeReplayed`: a code minted through the store returns a JWT that authenticates `GET /api/users/me`, and the replay returns `400`.
+
+**React (`Sso.test.tsx`)**
+24. The callback page exchanges the code **exactly once under `StrictMode`**, stores the token, removes `code` from the address bar and navigates to `/dashboard`.
+25. A known `?error=` code shows its specific message without calling the API; a failed exchange shows the generic message and stores no token.
+26. The login page renders one button per enabled provider with the API login URL, and renders no SSO section when the providers call fails.
+
+### Not Covered Automatically
+- The real OIDC redirect, PKCE and ID-token validation against Google/Microsoft (handled by ASP.NET Core's `OpenIdConnectHandler`; verify manually with walkthrough Step 9 Part B).
+- Applying the `AddUserExternalLogins` migration to PostgreSQL (the integration tests use EF InMemory unless `TEST_POSTGRES_CONNECTION` is set).

@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryExecutor, QueryExecutor>();
 
         services.AddScoped<ITokenService, TokenService>();
+        services.AddSingleton<ISsoCodeStore, InMemorySsoCodeStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ICsvReader, CsvReaderService>();
