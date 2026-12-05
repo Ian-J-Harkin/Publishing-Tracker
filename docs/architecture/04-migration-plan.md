@@ -8,12 +8,12 @@ Each phase delivers something a human (the owner, or Dalenii Digital staff) can 
 
 ## Phase 0a — Statement mock-up (gate, added by Addendum 1)
 
-**Goal:** prove the target domain model can actually produce a real royalty statement, and surface any design gaps, *before* any schema or engine code is written. **This phase is complete and awaiting owner sign-off** — Phase 0 does not start until that sign-off is given (see the report-back accompanying this plan).
+**Goal:** prove the target domain model can actually produce a real royalty statement, and surface any design gaps, *before* any schema or engine code is written. **Signed off by the owner, 2026-12-05 — Phase 0 is now open.**
 
 ### Epic 0a.1 — Statement mock-up
 - **Deliverables** (in `docs/mockups/statement/`): `fixture.json` (hand-built, fully-worked fixture — one fictional Dalenii author, H1 2026, 3 books, KDP+D2D, EUR/USD/GBP, a co-authored split, a partly-recouped advance, a return, a prior-period adjustment, a threshold carry-forward); `statement-payee.html` (clean, author-facing, print-ready) and `statement-ledger.html` (internal reconciliation view, with a calculation-trace appendix for two lines) — split from a single draft after review found it leaked internal jargon to the payee audience; `statement.csv`; `gap-note.md` (every statement figure mapped to its target-architecture entity/field, gaps listed).
 - **Outcome:** found and fixed 6 real gaps in `02-target-architecture.md` (missing `RightsHolderPeriodBalance`, missing `Advance` in the ER diagram, no self-referential link for adjustments, under-specified `CalculationTrace`, no gross/net or returns fields on `RevenueEvent`, and a payee/internal dual-audience document-design gap) — see `gap-note.md` for the full list. Also surfaced the rounding-drift issue resolved in ADR 0007 (revised).
-- *AC:* owner has reviewed `statement-payee.html`, `statement-ledger.html` and `gap-note.md` and signed off. **Gate — not yet satisfied; this is what's being reported back for.**
+- *AC:* owner has reviewed `statement-payee.html`, `statement-ledger.html` and `gap-note.md` and signed off. **Satisfied, 2026-12-05.**
 - **Data migration:** none (mock-up only, no code).
 - **Rollback:** N/A.
 

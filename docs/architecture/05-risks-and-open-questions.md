@@ -24,6 +24,9 @@
 15. **`Advance.BookId` made nullable** to allow a future advance to be recoupable across a rights holder's whole deal rather than one book only (cross-collateralization) — a schema allowance, not a worked feature; see open question 6 below for what's still undecided.
 16. **`Statement`/`Payment` given explicit status fields** (`Earned` / `HeldBelowThreshold` / `ApprovedForPayout` / `Paid`) instead of an implicit paid/unpaid flag, so the payout life cycle is a real, queryable state rather than inferred from other tables (ADR scope note added to [02-target-architecture.md](02-target-architecture.md)).
 
+**2026-12-05, Phase 0a sign-off:**
+17. **Owner has reviewed and signed off Phase 0a** (`statement-payee.html`, `statement-ledger.html`, `gap-note.md`). Phase 0 is open — see [04-migration-plan.md](04-migration-plan.md).
+
 ## Open questions still needing an owner decision
 
 | # | Question | Blocks | Why it needs the owner specifically |
