@@ -1,0 +1,159 @@
+# 04 — Migration Plan
+
+Structured for BMAD-style epic/story breakdown. Per the brief's definition of done, Phase 0 and Phase 1 are detailed enough to start story breakdown directly; Phases 2–4 are scoped at epic level, to be broken down once Phase 1 is delivered and real data/feedback exists.
+
+Each phase delivers something a human (the owner, or Dalenii Digital staff) can actually use or verify — no phase is purely internal plumbing with nothing to show.
+
+---
+
+## Phase 0a — Statement mock-up (gate, added by Addendum 1)
+
+**Goal:** prove the target domain model can actually produce a real royalty statement, and surface any design gaps, *before* any schema or engine code is written. **This phase is complete and awaiting owner sign-off** — Phase 0 does not start until that sign-off is given (see the report-back accompanying this plan).
+
+### Epic 0a.1 — Statement mock-up
+- **Deliverables** (in `docs/mockups/statement/`): `fixture.json` (hand-built, fully-worked fixture — one fictional Dalenii author, H1 2026, 3 books, KDP+D2D, EUR/USD/GBP, a co-authored split, a partly-recouped advance, a return, a prior-period adjustment, a threshold carry-forward); `statement-payee.html` (clean, author-facing, print-ready) and `statement-ledger.html` (internal reconciliation view, with a calculation-trace appendix for two lines) — split from a single draft after review found it leaked internal jargon to the payee audience; `statement.csv`; `gap-note.md` (every statement figure mapped to its target-architecture entity/field, gaps listed).
+- **Outcome:** found and fixed 6 real gaps in `02-target-architecture.md` (missing `RightsHolderPeriodBalance`, missing `Advance` in the ER diagram, no self-referential link for adjustments, under-specified `CalculationTrace`, no gross/net or returns fields on `RevenueEvent`, and a payee/internal dual-audience document-design gap) — see `gap-note.md` for the full list. Also surfaced the rounding-drift issue resolved in ADR 0007 (revised).
+- *AC:* owner has reviewed `statement-payee.html`, `statement-ledger.html` and `gap-note.md` and signed off. **Gate — not yet satisfied; this is what's being reported back for.**
+- **Data migration:** none (mock-up only, no code).
+- **Rollback:** N/A.
+
+---
+
+## Phase 0 — Safety net
+
+**Goal:** make the existing behavior change-safe before building on top of it, and close the lowest-effort gaps identified in [03-keep-refactor-replace.md](03-keep-refactor-replace.md).
+
+### Epic 0.1 — Characterization tests for existing import/catalogue behavior
+- **Story:** As a developer, I need unit tests covering `Sale.Create`'s revenue/currency-conversion branches (both the royalty-based and unit-price-based paths, and all four negative-value guards), so refactors in Phase 1–2 can't silently break existing money math.
+  - *AC:* `SaleTests.cs` exists; covers both revenue-calculation branches, all guard clauses, and `BaseCurrencyRevenue`/`BaseCurrencyRoyalty` computation.
+- **Story:** As a developer, I need tests for the currently-untested sales/reporting query handlers (`GetSalesSummaryQuery`, `GetBookPerformanceQuery`, `GetDashboardDataQueryHandler`), so the existing dashboard doesn't regress silently while the Ledger is built alongside it.
+  - *AC:* each handler has at least one test asserting correct aggregation/grouping against seeded data.
+- **Data migration:** none.
+- **Rollback:** N/A (test-only change).
+
+### Epic 0.2 — Raw file retention foundation
+- **Story:** As a publisher admin, when I upload a statement file, the original file is retained unchanged so it can be re-inspected or replayed later, even if the import fails.
+  - *AC:* `RawStatementFile` table + Blob Storage container added; every upload (success or failure) results in a retained blob + DB row with content hash; existing CSV import path writes to this table *before* attempting to parse.
+- **Data migration:** new table/container only — no backfill needed (no historical raw files exist to retroactively retain).
+- **Rollback:** feature-flag the retention write; if it causes issues, disable the flag and fall back to the current delete-after-processing behavior without schema rollback (additive table, safe to leave unused).
+
+### Epic 0.3 — Deployment runbook and release checklist (Addendum 1.D)
+- **Context:** manual deployment is accepted for the Dalenii pilot — the CI/CD deploy gap in [01-current-state.md §5](01-current-state.md) does not block the pilot. But because this is financial-record software, manual deployment must be *repeatable and recorded*, not ad hoc.
+- **Story:** As the owner, I have a written, step-by-step deployment runbook (build, run migrations, deploy, smoke test, rollback) that anyone following it gets the same result.
+  - *AC:* runbook includes an explicit **database backup step before running any migration**, and a documented rollback procedure for a failed deploy.
+- **Story:** As the owner, every deployment to the Dalenii pilot environment is recorded on a release checklist (version/commit, who deployed, when, smoke-test result).
+  - *AC:* a checklist template exists and the first real deployment using it is recorded, not just the template.
+- **Data migration:** none.
+- **Rollback:** N/A (process, not code).
+
+### Epic 0.4 — Dead-code and documentation cleanup
+- **Story:** Remove or wire up `FluentValidation`, `CurrencySettings`, orphaned Bicep modules (`identity.bicep`, `rbac.bicep`); fix stale `README.md` claims (.NET 9 → .NET 10, SQL Server → PostgreSQL).
+  - *AC:* no unused `AbstractValidator`-capable dependency without validators (either removed or first validators added); README accurate; `main.bicep` has no unreferenced modules.
+- **Data migration:** none.
+- **Rollback:** trivial revert (docs/config only).
+
+---
+
+## Phase 1 — Catalogue + versioned KDP/D2D ingestion on the new model
+
+**Goal:** a publisher can upload a real KDP or D2D statement and get correctly normalized, reviewable `RevenueEvent` rows — on the new tenancy model.
+
+**Blocking dependency:** owner must supply anonymised real KDP and D2D sample statements under `samples/statements/kdp/` and `samples/statements/d2d/` before parser stories can be finished (golden-file tests need them). Everything else in this phase can proceed in parallel.
+
+### Epic 1.1 — Tenancy foundation (ADR 0004)
+- **Story:** As the system, every `Book`, `Edition`, `Platform`, `ImportJob` row belongs to exactly one `Tenant`, and a `User` belongs to exactly one `Tenant` with a role (admin/staff).
+  - *AC:* `Tenant`, `TenantId` FKs added; EF global query filters rescoped from `UserId` to `TenantId`; filters extended to cover `Edition`/`PlatformEditionMetadata` directly (closing the existing gap); integration test proves a staff user at Tenant A cannot read Tenant B's books via any existing endpoint.
+- **Data migration:** backfill — create one `Tenant` per existing distinct `UserId` that owns data today (1:1 bootstrap), set `TenantId` on all existing rows, set `User.TenantId` + role `admin` for that bootstrapped tenant's original owner.
+- **Rollback:** migration is additive (new columns nullable until backfilled, then constrained); rollback = restore from pre-migration backup, since making `TenantId` NOT NULL is the point where this becomes hard to reverse cheaply — take a DB snapshot immediately before this migration runs.
+
+### Epic 1.2 — Catalogue extensions for §4.1
+- **Story:** As a publisher admin, I can attach contributors (author, co-author, translator, illustrator, narrator) to a work with roles.
+  - *AC:* `Contributor`, `BookContributor` (role enum) added; existing `Book.Author` free-text field kept for backward compatibility with existing reporting, new structured contributors are additive.
+- **Data migration:** optional backfill — create one `Contributor` + `BookContributor(role=Author)` per existing `Book.Author` string value (best-effort, since free text won't always map cleanly to a person).
+- **Rollback:** additive tables; safe to leave unused if rolled back.
+
+### Epic 1.3 — Versioned ingestion pipeline (ADR 0006)
+- **Story:** As a publisher admin, when I upload a statement, the system parses it with the correct versioned parser for its source and format, rather than requiring me to map columns by hand.
+  - *AC:* `IStatementParser` registry keyed on `(Source, FormatVersion)`; `KdpParserV1` and `D2DParserV1` built against real anonymised samples; a file that doesn't match any registered format fails loudly (goes to review, doesn't silently misparse).
+- **Story:** As a publisher admin, re-uploading the same file does nothing (idempotent); uploading a different file covering an already-imported period is flagged before processing.
+  - *AC:* content-hash check rejects exact duplicate files; period-overlap check warns/blocks on overlapping date ranges per tenant+source.
+- **Story:** As a publisher admin, sales lines that don't match an existing catalogue item are queued for my review rather than silently creating placeholder books/platforms.
+  - *AC:* `MatchReviewQueue` UI (ui-react) lists unmatched lines; admin can link to an existing Edition or create a new one; no `"Unknown Author"` auto-creation path remains.
+- **Data migration:** none (new tables only); existing generic CSV mapper import path is kept running in parallel for non-KDP/D2D sources until a tenant needs another source.
+- **Rollback:** new parsers/tables are additive; if `KdpParserV1` has a defect, disable it via the registry (reject that format version) without affecting the generic mapper path still in use.
+
+---
+
+## Phase 2 — Agreements + royalty engine + period close for Dalenii
+
+**Goal:** Dalenii Digital's real agreements are modeled, a real period can be closed, and the ledger invariant holds for real data.
+
+### Epic 2.1 — Agreements module
+- Stories: versioned, effective-dated `Agreement`/`AgreementVersion`; `RateRule` by format/channel/territory; co-author `Split`; `Advance` + recoupment tracking; minimum-payment-threshold-with-carry-forward.
+- *AC (representative):* an `AgreementVersion` effective 2026-01-01 to 2026-06-30 with a 25% net-receipts ebook rate and a 50/50 split between two rights holders correctly produces two `LedgerEntry` rows (one per rights holder, at the statement-line grain — ADR 0007 revised) summing to 25% of the line's net receipts, each exactly half, with any rounding residual on the publisher's entry.
+- **New story (Addendum 1.C.2):** As a publisher admin, I can enter a rights holder's agreement terms using a structured capture form/template that matches the `Agreement`/`AgreementVersion`/`RateRule`/`Split`/`Advance` model field-for-field — because **no formal written agreements exist for Dalenii's authors today**; this is the first time their terms are captured in any structured form. The written contracts that result still need legal review (flagged in [05-risks-and-open-questions.md](05-risks-and-open-questions.md)) — this system records terms for royalty calculation, it does not draft or substitute for a legal agreement.
+- **Data migration:** none — new domain, no legacy agreement data exists to migrate (confirmed: Dalenii's agreements are entered for the first time in Phase 2, not migrated from an existing source).
+- **Rollback:** additive; a period can be left un-closed if an agreement is found wrong before close (see Epic 2.2).
+
+### Epic 2.2 — Royalty engine + ledger (ADR 0001, 0007 — both revised by Addendum 1)
+- Stories: deterministic per-period allocation run that groups `RevenueEvent`s into statement lines (RightsHolder × Book × Format × Channel) *before* rounding, not per sales line; `CalculationTrace` per `LedgerEntry` covering every contributing `RevenueEvent`; period close reads the *previous* period's `RightsHolderPeriodBalance`/`Advance.OutstandingBalance` as its starting point and writes its own at close (periods are not self-contained — ADR 0001 revised); adjusting entries in later periods feed that later period's balances, never the original closed period's; the reconciliation invariant (Σ rounded holder allocations + publisher residual = round(line's net receipts), **exact**, no tolerance band) enforced and tested at close time; publisher-residual floor-at-zero edge case (ADR 0007) implemented and tested.
+- **Property-based test (explicit acceptance criterion, per brief §5):** for randomized groupings of `RevenueEvent`s into statement lines, under randomized `AgreementVersion`/split combinations, the reconciliation invariant holds exactly, across at least EUR/USD/GBP/JPY, including a case where the publisher-residual-floor rule fires.
+- **Regression test (explicit acceptance criterion, per brief §5):** re-running a closed period's calculation, *given the same prior-period closing balances as input* (ADR 0001 revised), produces byte-identical `LedgerEntry` values.
+- **Golden-file test:** `docs/mockups/statement/fixture.json` (Phase 0a) ported in directly as the first golden-file case.
+- **Data migration:** none.
+- **Rollback:** a period is only "live" once explicitly closed; an open period's draft allocations can be discarded and rerun freely. Once closed, rollback is "post an adjusting entry in the next period," per ADR 0001 — never a destructive rollback of closed data.
+
+### Epic 2.3 — Period-close worker (ADR 0003)
+- Story: `PublishingTracker.Royalty.Worker` deployed as an Azure Container Apps Job, triggered on-demand by an admin closing a period.
+- *AC:* a period-close request from `PublishingTracker.Api` reliably reaches the worker, runs to completion or fails loudly with a retryable job record, and never leaves a period half-closed.
+- **Data migration:** none (new deployable).
+- **Rollback:** disable the trigger path; no destructive infra change.
+
+---
+
+## Phase 3 — Statements (PDF/CSV) + payment tracking
+
+**Goal:** Dalenii's rights holders can receive a real, trustworthy statement.
+
+### Epic 3.1 — Statement generation
+- Stories: per-rights-holder-per-period statement (opening balance, earnings by work/format/channel, advance recoupment, reserves, adjustments, closing balance, payable amount); PDF + CSV export; statement references its `CalculationTrace` entries so every figure is explainable.
+- **Data migration:** none.
+- **Rollback:** statements are generated from already-closed, immutable ledger data — regenerating a statement is always safe and idempotent; no rollback concept needed beyond "regenerate."
+
+### Epic 3.2 — Payment tracking
+- Story: admin marks a statement as paid with a reference (no in-app money movement, per brief §4.5).
+- *AC:* `Payment` record linked to `Statement`; audit log entry for who marked it paid and when.
+- **Data migration:** none.
+- **Rollback:** trivial (status field update).
+
+### Epic 3.3 — Retire `Sale`'s write path; move dashboard reporting to `RevenueEvent`/`LedgerEntry` (Addendum 1.B.4)
+- **Story:** As a publisher admin, the existing dashboard (`GetSalesSummaryQuery`, `GetBookPerformanceQuery`, `GetDashboardDataQueryHandler`) reads from `RevenueEvent`/`LedgerEntry` instead of `Sale`, so it can never disagree with a published statement again.
+  - *AC:* dashboard figures for a closed period match the corresponding statement totals exactly; the existing dashboard-handler tests (added in Phase 0's Epic 0.1) are ported to assert against the new data source and still pass.
+- **Story:** As the system, new imports stop writing to `Sale` once the dashboard no longer reads it.
+  - *AC:* `Sale`'s write path (`ImportCsvCommandHandler`) is removed or disabled; historical `Sale` rows are left in place for audit, not deleted.
+- **Data migration:** none required going forward (new imports go to `RevenueEvent` only, already true since Phase 1); no backfill of historical `Sale` rows into `RevenueEvent` planned — the two stay as separate historical records for data created before this phase, only new data is unified.
+- **Rollback:** if the dashboard rewrite has a defect, the old `Sale`-reading queries can be restored temporarily while `Sale`'s write path is paused but not yet removed — sequence the write-path removal *after* the dashboard rewrite is verified in production, not simultaneously.
+
+---
+
+## Phase 4 — Multi-tenancy hardening + rights-holder portal
+
+**Goal:** the platform is safe to onboard a second real tenant beyond Dalenii, and rights holders can self-serve their own statements.
+
+### Epic 4.1 — Multi-tenancy hardening
+- Stories: tenant-isolation property-based tests across every endpoint (extending the Phase 1.1 integration test to a systematic sweep); per-tenant rate limiting/quota if needed; **apply the `TenantId` filter to the Agent/MCP/RAG track's own Catalogue read paths and add a dedicated cross-tenant isolation test for them (decided, Addendum 1.C.1 — no longer an open question)**.
+- **Gate (Addendum 1.D):** the CI/CD deploy pipeline gap noted in [01-current-state.md §5](01-current-state.md) **must** be closed in this phase, no later — manual deployment was accepted for the Dalenii pilot only; onboarding any second tenant requires a working automated deploy pipeline first.
+- **Data migration:** none, assuming Phase 1.1's `TenantId` backfill was done correctly.
+- **Rollback:** N/A (hardening/tests).
+
+### Epic 4.2 — Rights-holder portal
+- Stories: optional `User` account linkage for a `RightsHolder` (new, separate from tenant staff accounts per ADR 0004); read-only statement view scoped to that rights holder only.
+- **Data migration:** none — additive linkage.
+- **Rollback:** feature-flaggable; portal access can be disabled without affecting the core platform.
+
+---
+
+## Cross-cutting, not tied to one phase
+
+- **Microsoft Entra External ID** is added only when Marketplace listing becomes a real near-term goal (ADR 0005) — not scheduled into a phase above; revisit when that decision is made.
+- **Tax/VAT/withholding**: explicitly out of scope per brief §4.5/§9. **Decided (Addendum 1.C.5): no schema placeholder is added — this stays genuinely undecided, not pre-committed to a shape.** Separately and unconditionally, every monetary amount in the model is labelled `Gross` or `Net` via `AmountType` (ADR 0007 revised) — this was decided regardless of the tax question, not as a substitute for it.

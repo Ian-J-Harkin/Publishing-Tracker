@@ -1,0 +1,14 @@
+LineType,BookTitle,Format,Channel,Territory,RevenueEventIds,SaleCurrency,UnitsSold,UnitsReturned,NetReceiptsOriginalCurrency,FxRateApplied,FxSource,NetReceiptsEURUnrounded,NetReceiptsEURRounded,RatePct,SplitPct,AmountType,AllocationEUR,Notes
+OpeningBalance,,,,,,,,,,,,,,,,Net,18.40,Carried forward from P-2025-H2 (below EUR50.00 threshold)
+Earnings,The Lantern Keeper's Daughter,Ebook,KDP,US+UK combined,RE-001;RE-002,USD+GBP,452,0,1144.00,mixed,ActualBankReceipt,1112.4136,1112.41,0.25,,Net,278.10,Rounded once across both territories per revised policy (ADR 0007)
+Earnings,The Lantern Keeper's Daughter,Ebook,D2D,Multiple,RE-004,EUR,85,0,150.00,,N/A,150.00,150.00,0.25,,Net,37.50,
+Earnings,The Lantern Keeper's Daughter,Paperback,KDP,US,RE-003,USD,43,3,210.00,0.9215,ECBProvisional,193.515,193.52,0.10,,Net,19.35,Net of 3 returns (40 net units); payment not yet received, provisional ECB rate used (distinct from the 0.9237 actual-receipt rate used on other lines this period)
+Earnings,Wolves of Carrowmore,Ebook,KDP,US,RE-005,USD,500,0,1400.00,0.9237,ActualBankReceipt,1293.18,1293.18,0.25,,Net,323.30,Fully retained for advance recoupment, see AdvanceRecoupment row
+Earnings,Wolves of Carrowmore,Ebook,D2D,Multiple,RE-006,EUR,60,0,95.00,,N/A,95.00,95.00,0.25,,Net,23.75,Fully retained for advance recoupment, see AdvanceRecoupment row
+Earnings,Echoes in the Glass,Ebook,KDP,US,RE-007,USD,200,0,560.00,0.9237,ActualBankReceipt,517.272,517.27,0.25,0.60,Net,77.59,Co-authored with Sean Brennan (40% not shown, not payable on this statement)
+Earnings,Echoes in the Glass,Paperback,D2D,Multiple,RE-008,EUR,30,0,180.00,,N/A,180.00,180.00,0.10,0.60,Net,10.80,Co-authored with Sean Brennan (40% not shown, not payable on this statement)
+Adjustment,The Lantern Keeper's Daughter,Ebook,KDP,US,ADJ-001 (adjusts LE-2025H2-0003),USD,,,45.00,0.9237,ActualBankReceipt (true-up of ECBProvisional),41.5665,41.57,0.25,,Net,10.39,True-up of H2-2025 provisional FX estimate to actual bank receipt; posted this period per ADR 0001
+AdvanceRecoupment,Wolves of Carrowmore,,,,,,,,,,,,,,Net,-347.05,Outstanding before period EUR500.00; outstanding after period EUR152.95
+AmountPayable,,,,,,,,,,,,,,,,Net,452.13,Opening balance + earnings + adjustments - advance recoupment; threshold (EUR50.00) met
+ClosingBalanceCarriedForward,,,,,,,,,,,,,,,,Net,0.00,
+OutstandingAdvanceCarriedForward,Wolves of Carrowmore,,,,,,,,,,,,,,Net,152.95,Carried into P-2026-H2

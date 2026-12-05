@@ -1,0 +1,185 @@
+{
+  "_sample": true,
+  "_disclaimer": "FICTIONAL DATA — for Phase 0a design-review mock-up only. No real author, publisher sub-account, or sales figures. See docs/mockups/statement/README.md.",
+  "_roundingPolicy": "Revised per Addendum 1.B.1: allocations are computed at full precision through FX conversion and rate/split application, and rounded exactly ONCE per statement line — a statement line is the group (RightsHolder-or-Publisher, Book, Format, Channel) within one Period. Publisher's amount for a line = round(line's combined net receipts) minus the sum of that line's already-rounded rights-holder amounts (residual, never independently rounded). This is why LedgerEntry is no longer one row per RevenueEvent (the earlier v1 of this fixture): BK-001/Ebook/KDP's two RevenueEvents (US + UK) are summed at full precision BEFORE rounding, giving Niamh 278.10 for that line rather than 206.91+71.20=278.11 if each territory had been rounded separately and summed. That one-cent difference is the cumulative-drift problem Addendum 1.B.1 flagged.",
+  "tenant": { "id": "TEN-001", "name": "Dalenii Digital" },
+  "dataResidency": { "neonRegion": "EU (eu-west-2 / Frankfurt)", "note": "Confirmed by owner, Addendum 1.D. All new Azure resources for this platform (Blob Storage, Container Apps) must also be EU-region." },
+  "period": {
+    "id": "P-2026-H1",
+    "startDate": "2026-01-01",
+    "endDate": "2026-06-30",
+    "status": "Closed",
+    "closedAt": "2026-07-03T00:00:00Z",
+    "previousPeriodId": "P-2025-H2",
+    "_note": "Periods are not self-contained (Addendum 1.B.2): this period's opening balance and the advance's outstanding-before-period figure are both carried forward from P-2025-H2's close, not recomputed from scratch."
+  },
+  "baseCurrency": "EUR",
+  "fxPolicy": {
+    "_note": "Per Addendum 1.C.4: use the amount actually received (as paid to the publisher's bank) where available; fall back to the ECB euro reference rate only for lines not yet paid as of statement generation. A provisional ECB-based figure is trued up to actual receipts via an adjusting entry in a later period (ADR 0001), never by editing the original line. IMPORTANT: the actual-receipt rate and the ECB reference rate are genuinely different numbers, not just different labels on an identical figure — a bank's settlement rate for a specific transfer and ECB's published daily reference rate are rarely exactly equal. This fixture deliberately uses two different USD rates below so that distinction is real, not cosmetic.",
+    "ratesUsedThisPeriod": {
+      "USD": { "rate": 0.9237, "source": "ActualBankReceipt", "note": "Confirmed bank transfer rate for the KDP USD payouts actually received this period (RE-001, RE-005, RE-007)." },
+      "USD_provisional": { "rate": 0.9215, "source": "ECBProvisional", "note": "ECB euro reference rate as of period-end (2026-06-30), used only for RE-003, whose payment had not yet been received as of statement generation." },
+      "GBP": { "rate": 1.1483, "source": "ActualBankReceipt" }
+    }
+  },
+  "rightsHolders": [
+    { "id": "RH-001", "name": "Niamh Cassidy", "paymentThreshold": 50.00 },
+    { "id": "RH-002", "name": "Sean Brennan", "paymentThreshold": 50.00, "_note": "Co-author on BK-003 only; included for split math — this fixture is Niamh's statement." }
+  ],
+  "books": [
+    { "id": "BK-001", "title": "The Lantern Keeper's Daughter", "contributors": [{ "rightsHolderId": "RH-001", "role": "Author" }] },
+    { "id": "BK-002", "title": "Wolves of Carrowmore", "contributors": [{ "rightsHolderId": "RH-001", "role": "Author" }] },
+    { "id": "BK-003", "title": "Echoes in the Glass", "contributors": [{ "rightsHolderId": "RH-001", "role": "Author" }, { "rightsHolderId": "RH-002", "role": "Co-Author" }] }
+  ],
+  "agreementVersions": [
+    {
+      "id": "AGV-NC-2025-01",
+      "appliesTo": { "rightsHolderId": "RH-001", "bookIds": ["BK-001", "BK-002"] },
+      "effectiveFrom": "2025-01-01", "effectiveTo": null,
+      "royaltyBasis": "NetReceipts",
+      "rateRules": [{ "format": "Ebook", "rate": 0.25 }, { "format": "Paperback", "rate": 0.10 }]
+    },
+    {
+      "id": "AGV-ECHOES-2025-01",
+      "appliesTo": { "bookIds": ["BK-003"] },
+      "effectiveFrom": "2025-01-01", "effectiveTo": null,
+      "royaltyBasis": "NetReceipts",
+      "rateRules": [{ "format": "Ebook", "rate": 0.25 }, { "format": "Paperback", "rate": 0.10 }],
+      "splits": [{ "rightsHolderId": "RH-001", "splitPct": 0.60 }, { "rightsHolderId": "RH-002", "splitPct": 0.40 }]
+    }
+  ],
+  "advances": [
+    {
+      "id": "ADV-001", "rightsHolderId": "RH-001", "bookId": "BK-002",
+      "originalAmount": 500.00, "currency": "EUR", "paidOn": "2025-06-01", "recoupmentRate": 1.00,
+      "outstandingAsOfPeriodId": "P-2025-H2", "outstandingBeforePeriod": 500.00,
+      "recoupedThisPeriod": 347.05, "outstandingAfterPeriod": 152.95,
+      "_note": "outstandingBeforePeriod is the cumulative counter carried forward from the previous closed period's close, per Addendum 1.B.2 — not recomputed from scratch each period."
+    }
+  ],
+  "openingBalance": {
+    "rightsHolderId": "RH-001", "amount": 18.40, "currency": "EUR",
+    "source": "CarriedForwardBelowThreshold", "fromPeriodId": "P-2025-H2",
+    "note": "H2-2025 net payable was below the €50.00 threshold and was carried forward rather than paid."
+  },
+  "importJobs": [
+    { "id": "IMP-2026-0041", "source": "KDP", "formatVersion": "KdpParserV1", "rawStatementFileId": "RAW-2026-0041", "uploadedAt": "2026-07-01T09:00:00Z" },
+    { "id": "IMP-2026-0052", "source": "D2D", "formatVersion": "D2DParserV1", "rawStatementFileId": "RAW-2026-0052", "uploadedAt": "2026-07-01T09:05:00Z" }
+  ],
+  "revenueEvents": [
+    { "id": "RE-001", "bookId": "BK-001", "editionFormat": "Ebook", "platform": "KDP", "territory": "US", "occurredOn": "2026-02-10",
+      "currency": "USD", "unitsSold": 342, "unitsReturned": 0, "unitsFree": 18, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 896.00, "fxRateApplied": 0.9237, "fxSource": "ActualBankReceipt",
+      "netReceiptsBaseCurrencyUnrounded": 827.6352, "sourceImportJobId": "IMP-2026-0041", "statementLineId": "SL-1" },
+    { "id": "RE-002", "bookId": "BK-001", "editionFormat": "Ebook", "platform": "KDP", "territory": "UK", "occurredOn": "2026-02-10",
+      "currency": "GBP", "unitsSold": 110, "unitsReturned": 0, "unitsFree": 4, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 248.00, "fxRateApplied": 1.1483, "fxSource": "ActualBankReceipt",
+      "netReceiptsBaseCurrencyUnrounded": 284.7784, "sourceImportJobId": "IMP-2026-0041", "statementLineId": "SL-1" },
+    { "id": "RE-003", "bookId": "BK-001", "editionFormat": "Paperback", "platform": "KDP", "territory": "US", "occurredOn": "2026-03-15",
+      "currency": "USD", "unitsSold": 43, "unitsReturned": 3, "unitsFree": 0, "amountType": "Net",
+      "_note": "43 sold, 3 returned, 40 net units at $5.25/unit = $210.00 net receipts. Payment for this specific line not yet received as of statement generation, so it uses the ECB provisional reference rate (0.9215) rather than the 0.9237 actual-receipt rate used elsewhere this period — these are genuinely different rates, not the same number relabeled. Subject to a future true-up adjustment once the actual bank receipt lands.",
+      "netReceiptsOriginalCurrency": 210.00, "fxRateApplied": 0.9215, "fxSource": "ECBProvisional",
+      "netReceiptsBaseCurrencyUnrounded": 193.515, "sourceImportJobId": "IMP-2026-0041", "statementLineId": "SL-3" },
+    { "id": "RE-004", "bookId": "BK-001", "editionFormat": "Ebook", "platform": "D2D", "territory": "Multiple (D2D-aggregated)", "occurredOn": "2026-04-05",
+      "currency": "EUR", "unitsSold": 85, "unitsReturned": 0, "unitsFree": 0, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 150.00, "fxRateApplied": null, "fxSource": "N/A (already EUR)",
+      "netReceiptsBaseCurrencyUnrounded": 150.00, "sourceImportJobId": "IMP-2026-0052", "statementLineId": "SL-2" },
+    { "id": "RE-005", "bookId": "BK-002", "editionFormat": "Ebook", "platform": "KDP", "territory": "US", "occurredOn": "2026-01-20",
+      "currency": "USD", "unitsSold": 500, "unitsReturned": 0, "unitsFree": 22, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 1400.00, "fxRateApplied": 0.9237, "fxSource": "ActualBankReceipt",
+      "netReceiptsBaseCurrencyUnrounded": 1293.18, "sourceImportJobId": "IMP-2026-0041", "statementLineId": "SL-4" },
+    { "id": "RE-006", "bookId": "BK-002", "editionFormat": "Ebook", "platform": "D2D", "territory": "Multiple (D2D-aggregated)", "occurredOn": "2026-05-02",
+      "currency": "EUR", "unitsSold": 60, "unitsReturned": 0, "unitsFree": 0, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 95.00, "fxRateApplied": null, "fxSource": "N/A (already EUR)",
+      "netReceiptsBaseCurrencyUnrounded": 95.00, "sourceImportJobId": "IMP-2026-0052", "statementLineId": "SL-5" },
+    { "id": "RE-007", "bookId": "BK-003", "editionFormat": "Ebook", "platform": "KDP", "territory": "US", "occurredOn": "2026-03-02",
+      "currency": "USD", "unitsSold": 200, "unitsReturned": 0, "unitsFree": 9, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 560.00, "fxRateApplied": 0.9237, "fxSource": "ActualBankReceipt",
+      "netReceiptsBaseCurrencyUnrounded": 517.272, "sourceImportJobId": "IMP-2026-0041", "statementLineId": "SL-6" },
+    { "id": "RE-008", "bookId": "BK-003", "editionFormat": "Paperback", "platform": "D2D", "territory": "Multiple (D2D-aggregated)", "occurredOn": "2026-06-10",
+      "currency": "EUR", "unitsSold": 30, "unitsReturned": 0, "unitsFree": 0, "amountType": "Net",
+      "netReceiptsOriginalCurrency": 180.00, "fxRateApplied": null, "fxSource": "N/A (already EUR)",
+      "netReceiptsBaseCurrencyUnrounded": 180.00, "sourceImportJobId": "IMP-2026-0052", "statementLineId": "SL-7" }
+  ],
+  "statementLines": [
+    { "id": "SL-1", "bookId": "BK-001", "format": "Ebook", "channel": "KDP", "revenueEventIds": ["RE-001", "RE-002"],
+      "netReceiptsBaseCurrencyUnrounded": 1112.4136, "netReceiptsBaseCurrencyRounded": 1112.41, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-001", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-NC-2025-01", "ratePct": 0.25, "unrounded": 278.1034, "amount": 278.10 },
+        { "id": "LE-002", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 834.31, "formula": "round(1112.41) - 278.10" }
+      ] },
+    { "id": "SL-2", "bookId": "BK-001", "format": "Ebook", "channel": "D2D", "revenueEventIds": ["RE-004"],
+      "netReceiptsBaseCurrencyUnrounded": 150.00, "netReceiptsBaseCurrencyRounded": 150.00, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-003", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-NC-2025-01", "ratePct": 0.25, "unrounded": 37.50, "amount": 37.50 },
+        { "id": "LE-004", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 112.50 }
+      ] },
+    { "id": "SL-3", "bookId": "BK-001", "format": "Paperback", "channel": "KDP", "revenueEventIds": ["RE-003"],
+      "netReceiptsBaseCurrencyUnrounded": 193.515, "netReceiptsBaseCurrencyRounded": 193.52, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-005", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-NC-2025-01", "ratePct": 0.10, "unrounded": 19.3515, "amount": 19.35 },
+        { "id": "LE-006", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 174.17 }
+      ] },
+    { "id": "SL-4", "bookId": "BK-002", "format": "Ebook", "channel": "KDP", "revenueEventIds": ["RE-005"],
+      "netReceiptsBaseCurrencyUnrounded": 1293.18, "netReceiptsBaseCurrencyRounded": 1293.18, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-007", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-NC-2025-01", "ratePct": 0.25, "unrounded": 323.295, "amount": 323.30 },
+        { "id": "LE-008", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 969.88 }
+      ] },
+    { "id": "SL-5", "bookId": "BK-002", "format": "Ebook", "channel": "D2D", "revenueEventIds": ["RE-006"],
+      "netReceiptsBaseCurrencyUnrounded": 95.00, "netReceiptsBaseCurrencyRounded": 95.00, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-009", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-NC-2025-01", "ratePct": 0.25, "unrounded": 23.75, "amount": 23.75 },
+        { "id": "LE-010", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 71.25 }
+      ] },
+    { "id": "SL-6", "bookId": "BK-003", "format": "Ebook", "channel": "KDP", "revenueEventIds": ["RE-007"],
+      "netReceiptsBaseCurrencyUnrounded": 517.272, "netReceiptsBaseCurrencyRounded": 517.27, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-011", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-ECHOES-2025-01", "ratePct": 0.25, "splitPct": 0.60, "unrounded": 77.5908, "amount": 77.59 },
+        { "id": "LE-012", "rightsHolderId": "RH-002", "entryType": "Allocation", "agreementVersionId": "AGV-ECHOES-2025-01", "ratePct": 0.25, "splitPct": 0.40, "unrounded": 51.7272, "amount": 51.73 },
+        { "id": "LE-013", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 387.95, "formula": "round(517.27) - 77.59 - 51.73" }
+      ] },
+    { "id": "SL-7", "bookId": "BK-003", "format": "Paperback", "channel": "D2D", "revenueEventIds": ["RE-008"],
+      "netReceiptsBaseCurrencyUnrounded": 180.00, "netReceiptsBaseCurrencyRounded": 180.00, "amountType": "Net",
+      "ledgerEntries": [
+        { "id": "LE-014", "rightsHolderId": "RH-001", "entryType": "Allocation", "agreementVersionId": "AGV-ECHOES-2025-01", "ratePct": 0.10, "splitPct": 0.60, "unrounded": 10.80, "amount": 10.80 },
+        { "id": "LE-015", "rightsHolderId": "RH-002", "entryType": "Allocation", "agreementVersionId": "AGV-ECHOES-2025-01", "ratePct": 0.10, "splitPct": 0.40, "unrounded": 7.20, "amount": 7.20 },
+        { "id": "LE-016", "rightsHolderId": null, "entryType": "PublisherShare", "amount": 162.00 }
+      ] }
+  ],
+  "adjustments": [
+    {
+      "id": "ADJ-001",
+      "reason": "H2-2025 ebook/KDP/US net receipts for BK-001 were recorded at that period's close using the provisional ECB reference rate, because the actual bank receipt had not yet landed. The confirmed bank transfer (2026-04-20) differed from the provisional estimate by the USD equivalent of $45.00. Trued up here, in the next open period, per ADR 0001 — the original H2-2025 LedgerEntry is never edited.",
+      "originalPeriodId": "P-2025-H2", "adjustsLedgerEntryId": "LE-2025H2-0003", "adjustsStatementLineId": "SL-2025H2-1",
+      "postedInPeriodId": "P-2026-H1",
+      "originalFxSource": "ECBProvisional", "trueUpFxSource": "ActualBankReceipt",
+      "amountOriginalCurrency": 45.00, "currency": "USD", "fxRateApplied": 0.9237, "amountType": "Net",
+      "amountBaseCurrencyUnrounded": 41.5665, "amountBaseCurrencyRounded": 41.57,
+      "ledgerEntries": [
+        { "id": "LE-017", "rightsHolderId": "RH-001", "agreementVersionId": "AGV-NC-2025-01", "entryType": "Adjustment", "ratePct": 0.25, "unrounded": 10.391625, "amount": 10.39 },
+        { "id": "LE-018", "rightsHolderId": null, "entryType": "Adjustment", "amount": 31.18, "formula": "round(41.57) - 10.39" }
+      ]
+    }
+  ],
+  "statementSummary": {
+    "rightsHolderId": "RH-001", "periodId": "P-2026-H1",
+    "openingBalanceCarriedForward": 18.40,
+    "earningsByBook": [
+      { "bookId": "BK-001", "title": "The Lantern Keeper's Daughter", "amount": 334.95 },
+      { "bookId": "BK-002", "title": "Wolves of Carrowmore", "amount": 347.05 },
+      { "bookId": "BK-003", "title": "Echoes in the Glass", "amount": 88.39 }
+    ],
+    "adjustmentsTotal": 10.39,
+    "totalEarningsThisPeriod": 780.78,
+    "advanceRecoupmentThisPeriod": -347.05,
+    "advanceOutstandingAfterPeriod": 152.95,
+    "netAvailableBeforeOpeningBalance": 433.73,
+    "runningTotalBeforeThresholdCheck": 452.13,
+    "paymentThreshold": 50.00,
+    "thresholdMet": true,
+    "amountPayable": 452.13,
+    "closingBalanceCarriedForward": 0.00,
+    "_reconciliationCheck": "334.95 + 347.05 + 88.39 + 10.39 - 347.05 + 18.40 = 452.13 (exact, no tolerance band needed)"
+  }
+}
