@@ -91,7 +91,11 @@ namespace PublishingTracker.Api.Tests
                         if (!dbContext.Users.Any(u => u.Email == "test@test.com"))
                         {
                             var passHash = BCrypt.Net.BCrypt.HashPassword("password123", BCrypt.Net.BCrypt.GenerateSalt(), false, BCrypt.Net.HashType.SHA256);
-                            dbContext.Users.Add(User.Create("test@test.com", passHash, "Test", "User", "Admin"));
+                            var seededUser = User.Create("test@test.com", passHash, "Test", "User", "Admin");
+                            var seededTenant = Tenant.Create("test@test.com's Workspace");
+                            seededUser.AssignTenant(seededTenant);
+                            dbContext.Tenants.Add(seededTenant);
+                            dbContext.Users.Add(seededUser);
                             dbContext.SaveChanges();
                         }
                     }
