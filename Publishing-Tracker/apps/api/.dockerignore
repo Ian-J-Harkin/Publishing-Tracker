@@ -1,0 +1,15 @@
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/*.user
+**/*.suo
+**/TestResults
+**/.env*
+**/.secrets
+**/secrets
+**/*.secret
+**/*.log
+**/*.tmp

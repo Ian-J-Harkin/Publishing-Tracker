@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: publishingtracker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: publishingtracker_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d publishingtracker_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/PublishingTracker.Api/Dockerfile
+    container_name: publishingtracker-api
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=publishingtracker_dev;Username=postgres;Password=postgres"
+      Jwt__Key: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set (min 32 chars)}"
+      Jwt__Issuer: "PublishingTracker.Api"
+      Jwt__Audience: "PublishingTracker.Api"
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "7285:8080"
+    volumes:
+      - temp_uploads:/app/temp_uploads
+    healthcheck:
+      test: ["CMD", "/app/healthcheck", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  agent:
+    build:
+      context: .
+      dockerfile: src/PublishingTracker.Agent/Dockerfile
+    container_name: publishingtracker-agent
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    stop_grace_period: 80s
+    depends_on:
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/healthcheck", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=publishingtracker_dev;Username=postgres;Password=postgres"
+      Jwt__Key: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set (min 32 chars)}"
+      Jwt__Issuer: "PublishingTracker.Api"
+      Jwt__Audience: "PublishingTracker.Api"
+      AIProvider__McpEndpoint: "http://api:8080/mcp"
+      AIProvider__AllowInsecureInternalHttp: "true"
+      AIProvider__Type: "${AI_PROVIDER_TYPE:-ollama}"
+      Rag__AutoSeedOnStartup: "${RAG_AUTO_SEED_ON_STARTUP:-false}"
+    ports:
+      - "7290:8080"
+
+volumes:
+  postgres_data:
+  temp_uploads:

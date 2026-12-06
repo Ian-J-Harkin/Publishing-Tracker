@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environment": {
+      "value": "prod"
+    },
+    "location": {
+      "value": "westeurope"
+    },
+    "resourceGroupName": {
+      "value": "rg-publishing-tracker-prod"
+    },
+    "appServicePlanName": {
+      "value": "asp-publishing-tracker-prod"
+    },
+    "apiWebAppName": {
+      "value": "app-publishing-tracker-api-prod"
+    },
+    "agentWebAppName": {
+      "value": "app-publishing-tracker-agent-prod"
+    },
+    "logAnalyticsWorkspaceName": {
+      "value": "log-publishing-tracker-prod"
+    },
+    "applicationInsightsName": {
+      "value": "appi-publishing-tracker-prod"
+    },
+    "keyVaultName": {
+      "value": "kv-publishing-tracker-prod"
+    },
+    "alertActionGroupName": {
+      "value": "ag-publishing-tracker-prod"
+    },
+    "alertEmailReceiver": {
+      "value": ""
+    }
+  }
+}
