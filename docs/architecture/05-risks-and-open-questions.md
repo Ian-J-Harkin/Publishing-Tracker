@@ -27,6 +27,10 @@
 **2026-12-05, Phase 0a sign-off:**
 17. **Owner has reviewed and signed off Phase 0a** (`statement-payee.html`, `statement-ledger.html`, `gap-note.md`). Phase 0 is open — see [04-migration-plan.md](04-migration-plan.md).
 
+**2026-12-06, reconciliation review:**
+18. **Cross-collateralized advance recoupment order is pro rata** (resolves former open question 6): when `Advance.BookId` is null and a rights holder earns from several books in the same period, total earnings across those books are applied to the advance, and recoupment is attributed to each book in proportion to its share of those earnings.
+19. **Epic 0.1's `Sale.Create` characterization tests (`SaleTests.cs`, commit `38b672a` on `feature/phase0-royalty-safety-net`) approved by the owner.** Epic 0.1's remaining story (dashboard query-handler tests) is still outstanding.
+
 ## Open questions still needing an owner decision
 
 | # | Question | Blocks | Why it needs the owner specifically |
@@ -36,7 +40,8 @@
 | 3 | How, operationally, does "the amount actually received at the bank" get recorded — a separate bank-statement reconciliation feed, or manually entered by publisher staff? | ADR 0007's FX policy, Phase 2 ingestion design | The brief's FX decision (Addendum 1.C.4) says *which* rate to prefer, not *how* the actual-receipt figure enters the system — a product/ops decision about what Dalenii's admin staff will realistically do each period. |
 | 4 | Should lifetime cumulative counters (e.g. total units sold, for a future escalator rule) be designed now as unused infrastructure, or deferred entirely until an escalator is actually built? | Ledger schema scope for Phase 2 | Mirrors the tax-placeholder question in shape (build now for a known-future need vs. avoid speculative work) — the brief's own "don't build speculative abstractions" principle argues for deferring, but only the owner can confirm no near-term escalator deal is expected for Dalenii. |
 | 5 | Does the "per work/format/channel" statement-line grouping need to split by territory for any tenant larger than Dalenii (e.g. if a future tenant's KDP sales are commonly reviewed per-territory, not just per-channel)? | Statement/Ledger design generality beyond Dalenii | The Phase 0a fixture combines US+UK within one KDP/Ebook line deliberately (that's what fixed the rounding drift) — confirming this grouping is also what future, larger tenants actually want to see on a statement is a product question, not just a math one. |
-| 6 | When `Advance.BookId` is null (cross-collateralized) and a rights holder earns from several books in the same period, which book's earnings get applied to recoupment first — proportionally across all of them, or in some priority order? | Phase 2 royalty-engine recoupment logic | The column is now nullable so the case *can* be represented, but no fixture exercises it and no allocation rule has been chosen yet; this is a product decision (how Dalenii actually wants multi-book advances to recoup), not something to default silently in code. |
+
+*(Former question 6, cross-collateralized advance recoupment order, resolved 2026-12-06 — see decision 18 above. Removed from this table.)*
 
 ## Risks
 

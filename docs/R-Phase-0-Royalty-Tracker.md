@@ -2,7 +2,7 @@
 
 **Track:** Royalty platform (per `CLAUDE.md` rule 2, this is the **R-Phase** track — independent of the AI-agent/MCP/RAG **A-Phase** track documented in `Phase-0` through `Phase-7` in this same folder). No royalty-platform work touches `_bmad-output/` or the A-Phase projects.
 
-**Status:** R-Phase 0a (statement mock-up) complete and signed off by the owner, 2026-12-05. R-Phase 0 (safety net) open; characterization tests for `Sale.Create` landed on `feature/phase0-royalty-safety-net`. R-Phase 1+ not started.
+**Status:** R-Phase 0a (statement mock-up) complete and signed off by the owner, 2026-12-05. R-Phase 0 (safety net) open; Epic 0.1's `Sale.Create` characterization tests landed on `feature/phase0-royalty-safety-net` (commit `38b672a`) and are approved by the owner, 2026-12-06. Epic 0.1's remaining story — tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` — is outstanding. R-Phase 1+ not started.
 
 **Purpose:** condensed, self-contained summary of the architecture decided for pivoting the existing PublishingTracker solution into a royalty/revenue-share platform, with Dalenii Digital (an Irish fiction imprint) as the first real tenant. Full supporting detail lives alongside this file under [`architecture/`](architecture/) (six numbered docs + seven ADRs) and [`mockups/statement/`](mockups/statement/) (the R-Phase 0a mock-up deliverables).
 
@@ -25,6 +25,9 @@
 11. **Rounding policy** (see §4 below): round once per *statement line*, not per sales line. The original per-sales-line approach was shown to cause real cumulative drift.
 12. **Ledger entries carry cross-period balances** — periods are not self-contained; each period's close reads the prior period's balances and writes its own for the next.
 13. **R-Phase 0a (statement mock-up)** preceded R-Phase 0, as an owner sign-off gate for detailed R-Phase 2 design. Complete and signed off.
+14. **Cross-collateralized advance recoupment is pro rata (decided 2026-12-06):** when `Advance.BookId` is null and a rights holder earns from several books in the same period, total earnings across those books are applied to the advance, and the recoupment is attributed to each book in proportion to its share of those earnings. No longer an open question (see §3).
+15. **`SaleTests.cs` (commit `38b672a`) approved by the owner, 2026-12-06.**
+16. **This spec stays in the top-level `docs/` folder (confirmed 2026-12-06)** — not moved to a subfolder, despite sitting alongside the A-Phase docs; the `R-Phase` prefix is the agreed mitigation for track separation, not a folder split.
 
 ---
 
@@ -42,11 +45,12 @@
 
 Entities found necessary by the R-Phase 0a mock-up, beyond the existing Catalogue:
 - **`RightsHolderPeriodBalance`** (RightsHolder × Period: OpeningBalance, ClosingBalance) — needed to express a payment-threshold carry-forward.
-- **`Advance`** (RightsHolder × Book: OriginalAmount, RecoupmentRate, OutstandingBalance carried period-to-period).
+- **`Advance`** (RightsHolder × Book, `BookId` **nullable** — null means recoupable across all of that rights holder's books, i.e. cross-collateralized: OriginalAmount, RecoupmentRate, OutstandingBalance carried period-to-period). **Recoupment order when `BookId` is null is pro rata** (decided 2026-12-06): total earnings across the rights holder's books are applied to the advance, attributed to each book in proportion to its share of those earnings.
 - **`LedgerEntry.AdjustsLedgerEntryId`** — nullable self-reference, so an adjusting entry can point at what it corrects.
 - **`LedgerEntry` grain**: one row per (RightsHolder-or-Publisher, Book, Format, Channel, Period) — a real statement line. Many `RevenueEvent`s feed one `LedgerEntry` via `CalculationTrace`.
 - **`RevenueEvent`**: explicit `UnitsSold`/`UnitsReturned`/`UnitsFree`, `FxSource` (`ActualBankReceipt`|`ECBProvisional`), and `AmountType` (`Gross`|`Net`) fields.
 - **`CalculationTrace`**: explicit field list — contributing RevenueEvent ids, FX rate + source per event, rate rule, split %, pre-/post-rounding amounts, and a flag for whether the publisher-residual-floor rule fired.
+- **`Statement.Status`** (`Draft`|`Approved`|`Issued`) and **`Payment.Status`** (`Earned`|`HeldBelowThreshold`|`ApprovedForPayout`|`Paid`, with `PaidOn`/`PaymentReference`) — an explicit payout life cycle, replacing an implicit paid/unpaid flag.
 
 ## 4. Rounding policy (full detail in [`architecture/adr/0007-rounding-policy.md`](architecture/adr/0007-rounding-policy.md))
 
@@ -75,11 +79,11 @@ Full epic/story breakdown in [`architecture/04-migration-plan.md`](architecture/
 | Phase | Goal | Status |
 |---|---|---|
 | R-Phase 0a | Statement mock-up — prove the domain model produces a real statement before any schema/engine code | **Done, signed off 2026-12-05** |
-| R-Phase 0 | Safety net — characterization tests, raw-file retention, deployment runbook, dead-code cleanup | **Open** — Epic 0.1 (`Sale.Create` characterization tests) in progress on `feature/phase0-royalty-safety-net` |
-| R-Phase 1 | Catalogue + versioned KDP/D2D ingestion on the new tenancy model | Not started — blocked on owner supplying anonymised sample statements |
-| R-Phase 2 | Agreements module + royalty engine first cut | Not started |
-| R-Phase 3 | Ledger/Statements, dashboard migrated off `Sale`, `Sale` write path retired | Not started |
-| R-Phase 4 | Deployment pipeline hard gate, operational readiness for a second tenant | Not started |
+| R-Phase 0 | Safety net — characterization tests, raw-file retention, deployment runbook, dead-code cleanup | **Open** — Epic 0.1: `Sale.Create` characterization tests done and approved (`38b672a`); tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` still outstanding. Epics 0.2–0.4 not started. |
+| R-Phase 1 | Catalogue + versioned KDP/D2D ingestion on the new tenancy model | Not started — only the KDP/D2D parser/golden-file stories (Epic 1.3) are blocked on owner-supplied sample statements; tenancy foundation, catalogue extensions, raw-file retention, the parser registry shell and the review queue are not |
+| R-Phase 2 | Agreements module + royalty engine + ledger + period-close worker | Not started |
+| R-Phase 3 | Statements (PDF/CSV) + payment tracking; dashboard migrated off `Sale`, `Sale` write path retired | Not started |
+| R-Phase 4 | Multi-tenancy hardening (incl. the Agent track's cross-tenant isolation test) + CI/CD deploy-pipeline hard gate + rights-holder portal | Not started |
 
 ## 8. Open questions remaining
 
@@ -96,7 +100,7 @@ Full list in [`architecture/05-risks-and-open-questions.md`](architecture/05-ris
 - Rounding/invariant bugs in the royalty engine — mitigated by required property-based + regression tests, including the publisher-residual-floor edge case specifically.
 - Sequential period-close dependency means an early mistake is recovered going forward (adjusting entries) only, never by reopening a closed period — needs a specific test of that recovery path.
 - Manual-deployment discipline (runbook/checklist) slipping under time pressure, given this is financial-record software.
-- `Platform.CommissionRate` may be assumed-but-unused in the current codebase — still unconfirmed whether any current Dalenii reporting depends on it.
+- **Unresolved** — `Platform.CommissionRate` may be assumed-but-unused in the current codebase; still unconfirmed whether any current Dalenii reporting depends on it, and no mitigation is planned yet (flagged in `05-risks-and-open-questions.md`, "not addressed by Addendum 1").
 
 ---
 
