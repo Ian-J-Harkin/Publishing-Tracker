@@ -2,7 +2,7 @@
 
 **Track:** Royalty platform (per `CLAUDE.md` rule 2, this is the **R-Phase** track — independent of the AI-agent/MCP/RAG **A-Phase** track documented in `Phase-0` through `Phase-7` in this same folder). No royalty-platform work touches `_bmad-output/` or the A-Phase projects.
 
-**Status:** R-Phase 0a (statement mock-up) complete and signed off by the owner, 2026-12-05. R-Phase 0 (safety net) open; Epic 0.1's `Sale.Create` characterization tests landed on `feature/phase0-royalty-safety-net` (commit `38b672a`) and are approved by the owner, 2026-12-06. Epic 0.1's remaining story — tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` — is outstanding. R-Phase 1+ not started.
+**Status:** R-Phase 0a (statement mock-up) complete and signed off by the owner, 2026-12-05. R-Phase 0 (safety net) open; Epic 0.1 complete: `Sale.Create` characterization tests (`38b672a`, approved 2026-12-06) plus dashboard/reporting query-handler tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` (`Phase0DashboardQueryHandlerTests.cs`, 12 tests, `PublishingTracker.Api.Tests` now 159/159). Epics 0.2–0.4 not started. R-Phase 1+ not started.
 
 **Purpose:** condensed, self-contained summary of the architecture decided for pivoting the existing PublishingTracker solution into a royalty/revenue-share platform, with Dalenii Digital (an Irish fiction imprint) as the first real tenant. Full supporting detail lives alongside this file under [`architecture/`](architecture/) (six numbered docs + seven ADRs) and [`mockups/statement/`](mockups/statement/) (the R-Phase 0a mock-up deliverables).
 
@@ -79,7 +79,7 @@ Full epic/story breakdown in [`architecture/04-migration-plan.md`](architecture/
 | Phase | Goal | Status |
 |---|---|---|
 | R-Phase 0a | Statement mock-up — prove the domain model produces a real statement before any schema/engine code | **Done, signed off 2026-12-05** |
-| R-Phase 0 | Safety net — characterization tests, raw-file retention, deployment runbook, dead-code cleanup | **Open** — Epic 0.1: `Sale.Create` characterization tests done and approved (`38b672a`); tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` still outstanding. Epics 0.2–0.4 not started. |
+| R-Phase 0 | Safety net — characterization tests, raw-file retention, deployment runbook, dead-code cleanup | **Open** — Epic 0.1 **done**: `Sale.Create` tests (`38b672a`) + dashboard/reporting query-handler tests (`Phase0DashboardQueryHandlerTests.cs`). Epics 0.2–0.4 not started. |
 | R-Phase 1 | Catalogue + versioned KDP/D2D ingestion on the new tenancy model | Not started — only the KDP/D2D parser/golden-file stories (Epic 1.3) are blocked on owner-supplied sample statements; tenancy foundation, catalogue extensions, raw-file retention, the parser registry shell and the review queue are not |
 | R-Phase 2 | Agreements module + royalty engine + ledger + period-close worker | Not started |
 | R-Phase 3 | Statements (PDF/CSV) + payment tracking; dashboard migrated off `Sale`, `Sale` write path retired | Not started |

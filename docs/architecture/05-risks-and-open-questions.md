@@ -29,7 +29,8 @@
 
 **2026-12-06, reconciliation review:**
 18. **Cross-collateralized advance recoupment order is pro rata** (resolves former open question 6): when `Advance.BookId` is null and a rights holder earns from several books in the same period, total earnings across those books are applied to the advance, and recoupment is attributed to each book in proportion to its share of those earnings.
-19. **Epic 0.1's `Sale.Create` characterization tests (`SaleTests.cs`, commit `38b672a` on `feature/phase0-royalty-safety-net`) approved by the owner.** Epic 0.1's remaining story (dashboard query-handler tests) is still outstanding.
+19. **Epic 0.1's `Sale.Create` characterization tests (`SaleTests.cs`, commit `38b672a` on `feature/phase0-royalty-safety-net`) approved by the owner.**
+20. **Epic 0.1 complete:** dashboard/reporting query-handler tests for `GetSalesSummaryQuery`/`GetBookPerformanceQuery`/`GetDashboardDataQueryHandler` added (`Phase0DashboardQueryHandlerTests.cs`, 12 tests covering tenant-scoping, zero-sales/zero-division edge cases, and aggregation correctness); `PublishingTracker.Api.Tests` now 159/159.
 
 ## Open questions still needing an owner decision
 
