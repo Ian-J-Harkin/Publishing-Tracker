@@ -23,7 +23,10 @@ public class LoginUserQueryHandler : IRequestHandler<LoginUserQuery, Result<Auth
 
     public async Task<Result<AuthResponse>> Handle(LoginUserQuery request, CancellationToken cancellationToken)
     {
-        var user = await _queries.FirstOrDefaultAsync(_context.Users.Where(u => u.Email == request.Email), cancellationToken);
+        var email = EmailNormalizer.Normalize(request.Email);
+        var user = email is null
+            ? null
+            : await _queries.FirstOrDefaultAsync(_context.Users.Where(u => u.Email == email), cancellationToken);
 
         if (user == null || user.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash, hashType: BCrypt.Net.HashType.SHA256))
         {

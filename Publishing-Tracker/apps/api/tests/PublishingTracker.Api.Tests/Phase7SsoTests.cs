@@ -64,6 +64,14 @@ public sealed class FederatedLoginCommandTests : IDisposable
         return user;
     }
 
+    private async Task<User> SeedSsoOnlyUser(string email, string role = "User")
+    {
+        var user = User.CreateExternal(email, "Existing", "User", role);
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+        return user;
+    }
+
     [Fact]
     public async Task NewIdentity_CreatesSsoOnlyUserAndLink()
     {
@@ -104,9 +112,24 @@ public sealed class FederatedLoginCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task VerifiedEmail_WithLinkingAllowed_LinksExistingAccount()
+    public async Task VerifiedEmail_WithLinkingAllowed_PasswordAccount_IsRefused()
     {
         var existing = await SeedPasswordUser("jane@example.com");
+
+        var result = await Send(Identity(verified: true), Trusted);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(FederatedLoginErrors.EmailInUse, result.ErrorMessage);
+        Assert.Equal(0, await _context.UserExternalLogins.CountAsync());
+        Assert.Equal(1, await _context.Users.CountAsync());
+        Assert.Null((await _context.Users.SingleAsync()).ExternalLogins.SingleOrDefault());
+        Assert.Equal(existing.Id, (await _context.Users.SingleAsync()).Id);
+    }
+
+    [Fact]
+    public async Task VerifiedEmail_WithLinkingAllowed_SsoOnlyAccount_Links()
+    {
+        var existing = await SeedSsoOnlyUser("jane@example.com");
 
         var result = await Send(Identity(verified: true), Trusted);
 
@@ -114,6 +137,62 @@ public sealed class FederatedLoginCommandTests : IDisposable
         var link = await _context.UserExternalLogins.SingleAsync();
         Assert.Equal(existing.Id, link.UserId);
         Assert.Equal(1, await _context.Users.CountAsync());
+    }
+
+    [Fact]
+    public async Task PreHijack_AttackerPasswordAccount_IsNotLinked()
+    {
+        // Attacker pre-registers a password account at the victim's email before the victim
+        // ever signs in with Google. Even with linking allowed and a verified email, the
+        // victim's SSO sign-in must never be merged into the attacker's account.
+        var attackerAccount = await SeedPasswordUser("victim@example.com");
+
+        var result = await Send(Identity(email: "victim@example.com", verified: true), Trusted);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(FederatedLoginErrors.EmailInUse, result.ErrorMessage);
+        Assert.Equal(0, await _context.UserExternalLogins.CountAsync());
+        Assert.Equal(1, await _context.Users.CountAsync());
+        Assert.Equal(attackerAccount.Id, (await _context.Users.SingleAsync()).Id);
+    }
+
+    [Fact]
+    public async Task EmailMatch_IsCaseInsensitive()
+    {
+        var existing = await SeedSsoOnlyUser("jane@example.com");
+
+        var result = await Send(Identity(email: "Jane@Example.com", verified: true), Trusted);
+
+        Assert.True(result.IsSuccess);
+        var link = await _context.UserExternalLogins.SingleAsync();
+        Assert.Equal(existing.Id, link.UserId);
+    }
+
+    [Fact]
+    public async Task DuplicateEmails_AreRefused()
+    {
+        // Two existing users sharing the same normalized email is a pre-existing data problem
+        // (the unique index now prevents new instances of it); linking must refuse rather than
+        // guess which one to join.
+        _context.Users.Add(User.Create("jane@example.com", "hash", "First", "User", "User"));
+        _context.Users.Add(User.CreateExternal("jane@example.com", "Second", "User", "User"));
+        await _context.SaveChangesAsync();
+
+        var result = await Send(Identity(verified: true), Trusted);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(FederatedLoginErrors.EmailInUse, result.ErrorMessage);
+        Assert.Equal(0, await _context.UserExternalLogins.CountAsync());
+    }
+
+    [Fact]
+    public async Task NewSsoUser_EmailIsStoredNormalised()
+    {
+        var result = await Send(Identity(email: "  Jane@Example.COM  "), Untrusted);
+
+        Assert.True(result.IsSuccess);
+        var user = await _context.Users.SingleAsync();
+        Assert.Equal("jane@example.com", user.Email);
     }
 
     [Theory]
@@ -275,6 +354,17 @@ public sealed class SsoOptionsTests
         var options = new SsoOptions { Providers = { ["google"] = new SsoProviderOptions { DisplayName = "Google" } } };
         Assert.Empty(options.Validate(false));
         Assert.Empty(options.EnabledProviders);
+    }
+
+    [Fact]
+    public void ShippedAppSettings_GoogleEmailLinking_IsDisabled()
+    {
+        var json = System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var providers = doc.RootElement.GetProperty("Sso").GetProperty("Providers");
+
+        foreach (var key in new[] { "google", "microsoft" })
+            Assert.False(providers.GetProperty(key).GetProperty("AllowEmailLinking").GetBoolean());
     }
 
     [Theory]

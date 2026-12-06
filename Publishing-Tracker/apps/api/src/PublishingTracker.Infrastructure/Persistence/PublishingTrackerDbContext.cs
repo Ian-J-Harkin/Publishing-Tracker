@@ -62,6 +62,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         modelBuilder.ApplyConfiguration(new EditionConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformEditionMetadataConfiguration());
         modelBuilder.ApplyConfiguration(new RagDocumentChunkConfiguration());
+        modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new UserExternalLoginConfiguration());
 
         modelBuilder.Entity<SsoLoginCodeRecord>(entity =>

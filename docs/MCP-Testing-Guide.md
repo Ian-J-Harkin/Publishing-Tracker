@@ -495,11 +495,16 @@ npx jest src/pages/__tests__/Sso.test.tsx
 1. `NewIdentity_CreatesSsoOnlyUserAndLink`: an unknown identity creates a `User` with `PasswordHash = null` and one `UserExternalLogin` row keyed on `(Issuer, Subject)`.
 2. `FirstUserEver_BecomesAdmin`: the first user created through SSO becomes `Admin`, matching password registration.
 3. `ExistingLink_SignsInSameUser_EvenIfEmailChanged`: identity is matched on `(iss, sub)`, not email; no duplicate user or link is created.
-4. `VerifiedEmail_WithLinkingAllowed_LinksExistingAccount`: with `AllowEmailLinking = true` and `email_verified = true`, the identity links to the existing password account.
-5. `EmailCollision_WithoutTrust_IsRefused` *(2 cases)*: unverified email, or a provider with linking disabled, is refused with `email_in_use` and no link is created (the "nOAuth" account-takeover guard).
-6. `MissingEmail_IsRefused`: `email_missing`.
-7. `SignupDisabled_RefusesUnknownIdentity`: `AllowSignup = false` gives `signup_disabled` and creates no user.
-8. `MissingIssuerOrSubject_IsRefused` *(2 cases)*: `sso_failed`.
+4. `VerifiedEmail_WithLinkingAllowed_PasswordAccount_IsRefused`: with `AllowEmailLinking = true` and `email_verified = true`, but the existing account at that email **has a password**, the identity is refused with `email_in_use` and no link is created — this is the account-pre-hijack guard: a verified IdP email is never enough to auto-link into a password account.
+5. `VerifiedEmail_WithLinkingAllowed_SsoOnlyAccount_Links`: the same inputs as #4, but the existing account is SSO-only (`HasPassword == false`) — the identity links to it.
+6. `PreHijack_AttackerPasswordAccount_IsNotLinked`: an attacker-controlled password account pre-registered at the victim's email is never linked to, even with `AllowEmailLinking = true` and a verified email, reproducing the fixed vulnerability end-to-end.
+7. `EmailCollision_WithoutTrust_IsRefused` *(2 cases)*: unverified email, or a provider with linking disabled, is refused with `email_in_use` and no link is created.
+8. `EmailMatch_IsCaseInsensitive`: an identity's email differing only in case from the stored value still matches for linking.
+9. `DuplicateEmails_AreRefused`: two existing users sharing the same normalized email → `email_in_use`, no link created, `SsoDuplicateEmail` logged.
+10. `NewSsoUser_EmailIsStoredNormalised`: a newly created SSO user's `Email` is stored trimmed/lower-invariant.
+11. `MissingEmail_IsRefused`: `email_missing`.
+12. `SignupDisabled_RefusesUnknownIdentity`: `AllowSignup = false` gives `signup_disabled` and creates no user.
+13. `MissingIssuerOrSubject_IsRefused` *(2 cases)*: `sso_failed`.
 9. `PasswordLogin_ForSsoOnlyUser_FailsWithoutThrowing`: `LoginUserQuery` returns *Invalid email or password.* for a null hash instead of throwing.
 
 **`InMemorySsoCodeStoreTests`** (one-time code)

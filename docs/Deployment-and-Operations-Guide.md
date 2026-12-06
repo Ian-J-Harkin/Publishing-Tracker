@@ -207,7 +207,7 @@ Specification: [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md).
 | `Sso:Providers:<key>:ClientId` | Yes | **Secret store.** |
 | `Sso:Providers:<key>:ClientSecret` | Yes | **Secret store.** |
 | `Sso:Providers:<key>:DisplayName` | No | Button label; defaults to the key. |
-| `Sso:Providers:<key>:AllowEmailLinking` | No (default `false`) | Auto-link to an existing account when the IdP asserts `email_verified`. Shipped `true` for Google; **keep `false` for Microsoft** (no `email_verified` claim). |
+| `Sso:Providers:<key>:AllowEmailLinking` | No (default `false`) | Auto-link to a pre-existing **SSO-only** account (no password) when the IdP asserts `email_verified`; a password account at the same email is always refused regardless of this flag (see [Phase-7-SSO-Federated-Login.md §2](Phase-7-SSO-Federated-Login.md#2-account-linking-rules)). Shipped `false` for both Google and Microsoft. |
 | `Sso:Providers:<key>:AllowSignup` | No (default `true`) | Allow new accounts from this provider. |
 
 The committed [appsettings.json](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/appsettings.json) ships `google` and `microsoft` entries with **blank** `Authority`, `ClientId` and `ClientSecret` (disabled).

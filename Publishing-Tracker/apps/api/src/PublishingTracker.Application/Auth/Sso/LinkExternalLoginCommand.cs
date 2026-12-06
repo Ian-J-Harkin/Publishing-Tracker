@@ -58,7 +58,7 @@ public sealed class LinkExternalLoginCommandHandler : IRequestHandler<LinkExtern
             return Result.Failure(LinkExternalLoginErrors.LinkedElsewhere);
         }
 
-        _context.Add(UserExternalLogin.Create(user, request.Provider, identity.Issuer, identity.Subject, identity.Email));
+        _context.Add(UserExternalLogin.Create(user, request.Provider, identity.Issuer, identity.Subject, EmailNormalizer.Normalize(identity.Email)));
         await _context.SaveChangesAsync(cancellationToken);
         _logger.LogInformation(
             "SSO audit: provider linked from profile page. Event={Event} UserId={UserId} Provider={Provider} Issuer={Issuer}",

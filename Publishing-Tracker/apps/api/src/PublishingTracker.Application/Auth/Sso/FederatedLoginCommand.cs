@@ -72,15 +72,32 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
             return Result<AuthResponse>.Success(BuildResponse(linkedUser));
         }
 
-        var email = identity.Email?.Trim();
+        var email = EmailNormalizer.Normalize(identity.Email);
         if (string.IsNullOrWhiteSpace(email))
             return Result<AuthResponse>.Failure(FederatedLoginErrors.EmailMissing);
 
-        var existingUser = await _queries.FirstOrDefaultAsync(_context.Users.Where(u => u.Email == email), cancellationToken);
+        // 2. Email collision check. Exactly one matching user is required to even consider
+        // auto-linking; zero means proceed to new-user signup, two or more is a pre-existing
+        // data problem we must not paper over by picking one arbitrarily.
+        var matches = await _queries.ToListAsync(_context.Users.Where(u => u.Email == email).Take(2), cancellationToken);
+        if (matches.Count == 2)
+        {
+            _logger.LogWarning(
+                "SSO audit: duplicate emails found for one normalized address. Event={Event} UserIds={UserIds} Provider={Provider} Issuer={Issuer}",
+                "SsoDuplicateEmail", string.Join(",", matches.Select(u => u.Id)), request.Provider, identity.Issuer);
+            return Result<AuthResponse>.Failure(FederatedLoginErrors.EmailInUse);
+        }
+
+        var existingUser = matches.SingleOrDefault();
         if (existingUser is not null)
         {
-            // 2. Link by email only when the provider is trusted for it AND asserts the email is verified.
-            if (!request.Policy.AllowEmailLinking || !identity.EmailVerified)
+            // Auto-link only when the provider is trusted for it, the IdP asserts the email is
+            // verified, AND the existing account has no password. A password account's email has
+            // never been verified by anyone, so it must never be auto-linked regardless of config;
+            // its owner links from the Profile page instead (Step 7.3), which already proves
+            // ownership. This also means re-enabling AllowEmailLinking can't reopen the
+            // pre-account-hijack hole: it can only join a second provider to an SSO-only account.
+            if (!request.Policy.AllowEmailLinking || !identity.EmailVerified || existingUser.HasPassword)
                 return Result<AuthResponse>.Failure(FederatedLoginErrors.EmailInUse);
 
             _context.Add(UserExternalLogin.Create(existingUser, request.Provider, identity.Issuer, identity.Subject, email));

@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Application.Interfaces;
 using PublishingTracker.Domain.Entities;
@@ -25,7 +26,11 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
 
     public async Task<Result<AuthResponse>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
-        if (await _queries.AnyAsync(_context.Users.Where(u => u.Email == request.Email), cancellationToken))
+        var email = EmailNormalizer.Normalize(request.Email);
+        if (string.IsNullOrWhiteSpace(email))
+            return Result<AuthResponse>.Failure("Email required.");
+
+        if (await _queries.AnyAsync(_context.Users.Where(u => u.Email == email), cancellationToken))
         {
             return Result<AuthResponse>.Failure("Email already exists.");
         }
@@ -35,7 +40,7 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
         var role = isFirstUser ? "Admin" : "User";
 
         var user = User.Create(
-            request.Email,
+            email,
             BCrypt.Net.BCrypt.HashPassword(request.Password, BCrypt.Net.BCrypt.GenerateSalt(), enhancedEntropy: false, hashType: BCrypt.Net.HashType.SHA256),
             request.FirstName,
             request.LastName,
@@ -43,7 +48,18 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
         );
 
         _context.Add(user);
-        await _context.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueEmailViolation(ex))
+        {
+            // The pre-check above is not atomic: two concurrent registrations for the same
+            // (normalized) email can both pass it and race to the unique index. Surface the
+            // same user-facing failure as the pre-check, not a 500.
+            return Result<AuthResponse>.Failure("Email already exists.");
+        }
 
         var token = _tokenService.CreateToken(user);
         return Result<AuthResponse>.Success(new AuthResponse
@@ -54,4 +70,13 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
             LastName = user.LastName
         });
     }
+
+    /// <summary>
+    /// Detects a Postgres unique-violation (SQLSTATE 23505) without a direct package
+    /// reference to Npgsql from the Application layer - duck-typed by name/property.
+    /// </summary>
+    private static bool IsUniqueEmailViolation(DbUpdateException ex) =>
+        ex.InnerException is { } inner &&
+        inner.GetType().Name == "PostgresException" &&
+        inner.GetType().GetProperty("SqlState")?.GetValue(inner) as string == "23505";
 }

@@ -67,14 +67,17 @@ Option A delivers "Sign in with Google / Microsoft" with a blast radius confined
 2. **Link to existing account by email** — only if **all** hold:
    - the provider is configured with `AllowEmailLinking = true`, and
    - the ID token carries `email_verified = true`, and
-   - exactly one user has that email.
-   → create the link, sign in.
-3. **Email collision without trust** — a user with that email exists but rule 2 does not hold → **refuse** with `email_in_use`. The user must sign in with their password (account linking from the Profile page is Step 7.3).
+   - exactly one user has that (normalized) email, and
+   - that user has **no password** (`!existingUser.HasPassword`) — i.e. the account is SSO-only.
+   → create the link, sign in. If two or more users share the email (a pre-existing data problem the unique index now prevents going forward), refuse with `email_in_use` and log an `SsoDuplicateEmail` audit event rather than linking to either.
+3. **Email collision without trust** — a user with that email exists but rule 2 does not hold (including: the existing account has a password) → **refuse** with `email_in_use`. The user must sign in with their password (account linking from the Profile page is Step 7.3).
 4. **New user** — no user with that email → if the provider allows sign-up (`AllowSignup`, default `true`), create a `User` with `PasswordHash = null` and a link row. Role follows the existing register rule: the first user in the system becomes `Admin`, everyone else `User`.
 5. **No email claim** → refuse with `email_missing`.
 
+All email comparisons use the canonical normalized form (trimmed, lower-invariant — `EmailNormalizer.Normalize`), applied uniformly at registration, login, SSO linking and storage. The `Users.Email` column carries a unique index (migration `NormalizeAndUniqueUserEmail`) so at most one user can ever hold a given normalized email.
+
 > [!WARNING]
-> **Why `AllowEmailLinking` defaults to `false`:** Microsoft Entra ID does not emit `email_verified`, and the `email` claim of a multi-tenant Entra token is tenant-controlled. Auto-linking on it allows account takeover ("nOAuth"). Enable it only for providers that verify email ownership (Google does).
+> **Why `AllowEmailLinking` defaults to `false` for every provider, including Google:** auto-linking a verified IdP email to an *existing password account* lets an attacker pre-register a password account at a victim's email address, then have the victim's later "Sign in with Google" silently merge into the attacker's account — the attacker already knows the password ("pre-hijack"/"nOAuth"). This holds even when the IdP's `email_verified` claim is trustworthy, because that claim verifies the IdP's relationship to the email, not the password account's. Rule 2 above additionally refuses to link when the existing account has a password, which closes this specific path even if `AllowEmailLinking` is turned on; the flag still exists for the narrower, decided-per-deployment case of linking to a pre-existing **SSO-only** account. Microsoft Entra ID is additionally unsuitable because it does not emit `email_verified` and its `email` claim for multi-tenant tokens is tenant-controlled.
 
 ---
 
@@ -99,6 +102,16 @@ Option A delivers "Sign in with Google / Microsoft" with a blast radius confined
 | `CreatedAt` / `LastLoginAt` | timestamptz | |
 
 Unique index on `(Issuer, Subject)`; index on `UserId`. EF migration: `AddUserExternalLogins`.
+
+`EmailAtLink` is stored normalized (`EmailNormalizer.Normalize`) — audit trail only, not used for matching.
+
+### 3.3 `Users.Email` normalization and uniqueness
+`Users.Email` is `varchar(320)`, stored in canonical normalized form (trimmed, lower-invariant), with a unique index (`IX_Users_Email`). This is enforced at three levels, not just the index:
+- `User.Create`, `User.CreateExternal` and `UpdateEmail` normalize before validating/storing.
+- `RegisterUserCommand` and `FederatedLoginCommand` do a bounded, explicit duplicate check (not just `FirstOrDefault`) before relying on the index, because the EF in-memory provider used in tests does not enforce unique indexes and pre-existing duplicate data needs detecting, not just future duplicates preventing.
+- `RegisterUserCommand` additionally catches a `DbUpdateException` wrapping a Postgres unique-violation (SQLSTATE `23505`) and turns it into `"Email already exists."` rather than a 500, covering the race between the application-level check and the `INSERT`.
+
+EF migration: `NormalizeAndUniqueUserEmail` — lowercases all existing `Users.Email` values, then adds the unique index. The migration aborts (raises a Postgres exception) rather than silently merging rows if two existing emails would collide once normalized; that case needs a human decision.
 
 ---
 
@@ -144,7 +157,7 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` (login f
       "Authority": "https://accounts.google.com",
       "ClientId": "",            // secret store
       "ClientSecret": "",        // secret store
-      "AllowEmailLinking": true,
+      "AllowEmailLinking": false, // see §2 WARNING — only for linking to a pre-existing SSO-only account at this email, never a password account
       "AllowSignup": true
     },
     "microsoft": {
@@ -197,7 +210,11 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` (login f
 ## 8. Test Plan
 
 **Unit (`PublishingTracker.Api.Tests`)**
-- `FederatedLoginCommand`: existing link signs in; new identity creates user + link; first-ever user becomes `Admin`; verified email + `AllowEmailLinking` links; unverified email or linking disabled → `email_in_use`; missing email → `email_missing`; `AllowSignup = false` → `signup_disabled`.
+- `FederatedLoginCommand`: existing link signs in; new identity creates user + link; first-ever user becomes `Admin`; verified email + `AllowEmailLinking` + **SSO-only** existing account links; verified email + `AllowEmailLinking` but existing account **has a password** → refused with `email_in_use`, no link created, user count unchanged (pre-hijack case); unverified email or linking disabled → `email_in_use`; missing email → `email_missing`; `AllowSignup = false` → `signup_disabled`; two existing users sharing the same (normalized) email → refused with `email_in_use`; email matching is case-insensitive; a newly-created SSO user's stored email is normalized.
+- `RegisterUserCommand`: registering a case-variant of an existing email is refused; stored email is normalized.
+- `LoginUserQuery`: login is case-insensitive on email.
+- `User` (domain): `Create`, `CreateExternal` and `UpdateEmail` all normalize the stored email.
+- Configuration: the shipped `appsettings.json` has `AllowEmailLinking: false` for every configured provider.
 - `InMemorySsoCodeStore`: redeem once; second redeem fails; expired code fails.
 - `LoginUserQuery` with an SSO-only user returns invalid-credentials (no exception). `ChangePasswordCommand` for an SSO-only user fails cleanly.
 - `SsoOptions` validation: bad provider key, missing callback URL, non-HTTPS callback outside Development.
