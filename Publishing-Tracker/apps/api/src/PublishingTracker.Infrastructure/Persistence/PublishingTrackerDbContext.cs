@@ -46,6 +46,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     IQueryable<ImportJob> IApplicationDbContext.ImportJobs => ImportJobs;
 
     void IApplicationDbContext.Add<T>(T entity) => Add(entity);
+    void IApplicationDbContext.Remove<T>(T entity) => Remove(entity);
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

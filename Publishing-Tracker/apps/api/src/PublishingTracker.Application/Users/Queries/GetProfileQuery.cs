@@ -38,7 +38,8 @@ public class GetProfileQueryHandler : IRequestHandler<GetProfileQuery, Result<Us
             FirstName = user.FirstName,
             LastName = user.LastName,
             Role = user.Role,
-            CreatedAt = user.CreatedAt
+            CreatedAt = user.CreatedAt,
+            HasPassword = user.HasPassword
         };
 
         return Result<UserResponseDto>.Success(dto);

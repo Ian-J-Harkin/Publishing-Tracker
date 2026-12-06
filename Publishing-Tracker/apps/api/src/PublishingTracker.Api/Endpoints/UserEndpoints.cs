@@ -45,6 +45,17 @@ public static class UserEndpoints
             return Results.Ok();
         });
 
+        // SSO-only users (no password) use this instead of /password, which requires an old password.
+        profileGroup.MapPut("/password/set", async ([FromServices] IMediator mediator, SetPasswordCommand command) =>
+        {
+            var result = await mediator.Send(command);
+            if (!result.IsSuccess)
+                return result.ErrorMessage == "Unauthorized"
+                    ? ApiResults.Unauthorized("Unauthorized")
+                    : ApiResults.BadRequest(result.ErrorMessage ?? "Request failed");
+            return Results.Ok();
+        });
+
         var usersGroup = app.MapGroup("/api/users")
             .RequireAuthorization(policy => policy.RequireRole("Admin"));
 

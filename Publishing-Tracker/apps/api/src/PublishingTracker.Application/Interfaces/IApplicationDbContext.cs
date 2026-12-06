@@ -14,5 +14,6 @@ public interface IApplicationDbContext
     IQueryable<ImportJob> ImportJobs { get; }
 
     void Add<T>(T entity) where T : class;
+    void Remove<T>(T entity) where T : class;
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
