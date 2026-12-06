@@ -1,0 +1,10 @@
+<div data-cy="sso-callback">
+  <ng-container *ngIf="error; else signingIn">
+    <h2>Sign-in failed</h2>
+    <div data-cy="sso-error">{{ error }}</div>
+    <a routerLink="/login">Back to login</a>
+  </ng-container>
+  <ng-template #signingIn>
+    <h2>Signing you in&hellip;</h2>
+  </ng-template>
+</div>

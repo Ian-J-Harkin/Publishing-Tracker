@@ -11,6 +11,15 @@ public sealed partial class SsoOptions
     /// <summary>Absolute URL of the UI route that receives <c>?code=</c> / <c>?error=</c>.</summary>
     public string? FrontendCallbackUrl { get; set; }
 
+    /// <summary>
+    /// Absolute URL of the profile page, used to return from an account-linking round trip
+    /// (Step 7.3). Defaults to <c>/profile</c> on <see cref="FrontendCallbackUrl"/>'s origin when unset.
+    /// </summary>
+    public string? FrontendProfileUrl { get; set; }
+
+    public string ResolvedFrontendProfileUrl =>
+        FrontendProfileUrl ?? new Uri(new Uri(FrontendCallbackUrl!), "/profile").ToString();
+
     public Dictionary<string, SsoProviderOptions> Providers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public IEnumerable<KeyValuePair<string, SsoProviderOptions>> EnabledProviders =>
@@ -60,6 +69,11 @@ public sealed partial class SsoOptions
             errors.Add(isDevelopmentOrTesting
                 ? "Sso:FrontendCallbackUrl must be an absolute http(s) URL when any SSO provider is enabled."
                 : "Sso:FrontendCallbackUrl must be an absolute HTTPS URL when any SSO provider is enabled.");
+
+        if (FrontendProfileUrl is not null && !IsAllowedUrl(FrontendProfileUrl, isDevelopmentOrTesting))
+            errors.Add(isDevelopmentOrTesting
+                ? "Sso:FrontendProfileUrl must be an absolute http(s) URL when set."
+                : "Sso:FrontendProfileUrl must be an absolute HTTPS URL when set.");
 
         return errors;
     }

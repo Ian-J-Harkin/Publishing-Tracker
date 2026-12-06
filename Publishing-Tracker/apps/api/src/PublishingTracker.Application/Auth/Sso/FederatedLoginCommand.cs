@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using PublishingTracker.Application.Common.Dtos;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Application.Interfaces;
@@ -36,12 +37,15 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
     private readonly IApplicationDbContext _context;
     private readonly IQueryExecutor _queries;
     private readonly ITokenService _tokenService;
+    private readonly ILogger<FederatedLoginCommandHandler> _logger;
 
-    public FederatedLoginCommandHandler(IApplicationDbContext context, IQueryExecutor queries, ITokenService tokenService)
+    public FederatedLoginCommandHandler(
+        IApplicationDbContext context, IQueryExecutor queries, ITokenService tokenService, ILogger<FederatedLoginCommandHandler> logger)
     {
         _context = context;
         _queries = queries;
         _tokenService = tokenService;
+        _logger = logger;
     }
 
     public async Task<Result<AuthResponse>> Handle(FederatedLoginCommand request, CancellationToken cancellationToken)
@@ -62,6 +66,9 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
 
             link.RecordLogin();
             await _context.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation(
+                "SSO audit: sign-in via existing link. Event={Event} UserId={UserId} Provider={Provider} Issuer={Issuer}",
+                "SsoSignIn", linkedUser.Id, request.Provider, identity.Issuer);
             return Result<AuthResponse>.Success(BuildResponse(linkedUser));
         }
 
@@ -78,6 +85,9 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
 
             _context.Add(UserExternalLogin.Create(existingUser, request.Provider, identity.Issuer, identity.Subject, email));
             await _context.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation(
+                "SSO audit: account linked by verified email. Event={Event} UserId={UserId} Provider={Provider} Issuer={Issuer}",
+                "SsoAccountLinkedByEmail", existingUser.Id, request.Provider, identity.Issuer);
             return Result<AuthResponse>.Success(BuildResponse(existingUser));
         }
 
@@ -94,6 +104,9 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
         _context.Add(UserExternalLogin.Create(user, request.Provider, identity.Issuer, identity.Subject, email));
         await _context.SaveChangesAsync(cancellationToken);
 
+        _logger.LogInformation(
+            "SSO audit: new account sign-up. Event={Event} UserId={UserId} Provider={Provider} Issuer={Issuer} Role={Role}",
+            "SsoSignUp", user.Id, request.Provider, identity.Issuer, user.Role);
         return Result<AuthResponse>.Success(BuildResponse(user));
     }
 

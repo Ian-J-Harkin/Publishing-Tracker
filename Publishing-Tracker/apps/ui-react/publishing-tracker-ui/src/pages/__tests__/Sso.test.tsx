@@ -13,6 +13,10 @@ const makeAuthPort = (overrides: Partial<IAuthPort> = {}): IAuthPort => ({
     getSsoProviders: jest.fn().mockResolvedValue([]),
     getSsoLoginUrl: jest.fn((name: string) => `http://api.test/api/auth/sso/${name}/login`),
     exchangeSsoCode: jest.fn().mockResolvedValue({ token: 'jwt-123', email: 'a@b.c', firstName: 'A', lastName: 'B' }),
+    getLinkedProviders: jest.fn().mockResolvedValue({ hasPassword: true, providers: [] }),
+    getLinkIntentCode: jest.fn().mockResolvedValue('intent-code'),
+    getSsoLinkUrl: jest.fn((name: string, code: string) => `http://api.test/api/auth/sso/${name}/login?linkCode=${code}`),
+    unlinkProvider: jest.fn(),
     ...overrides,
 });
 

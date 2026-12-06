@@ -12,6 +12,9 @@ public static class SsoAuthenticationExtensions
     /// <summary>Authentication property recording which provider started the flow.</summary>
     public const string ProviderPropertyKey = "sso_provider";
 
+    /// <summary>Authentication property carrying the signed-in user id when this is an account-linking flow (Step 7.3), not a login.</summary>
+    public const string LinkUserIdPropertyKey = "sso_link_user_id";
+
     public static string SchemeFor(string providerKey) => $"sso-{providerKey}";
 
     /// <summary>

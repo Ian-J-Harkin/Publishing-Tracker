@@ -1,0 +1,4 @@
+div[data-cy="sso-callback"] {
+  text-align: center;
+  padding: 2rem;
+}

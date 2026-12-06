@@ -11,4 +11,13 @@
     </div>
     <button type="submit" [disabled]="loginForm.invalid" data-cy="login-button">Login</button>
   </form>
+
+  <div *ngIf="ssoProviders.length > 0" data-cy="sso-providers">
+    <p>Or continue with:</p>
+    <a *ngFor="let provider of ssoProviders"
+       [href]="getSsoLoginUrl(provider.name)"
+       [attr.data-cy]="'sso-login-' + provider.name">
+      Continue with {{ provider.displayName }}
+    </a>
+  </div>
 </div>
