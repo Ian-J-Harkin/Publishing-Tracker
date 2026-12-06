@@ -291,18 +291,176 @@ $respE | ConvertTo-Json -Depth 8
 
 ---
 
-### Step 9: Observability & Automated Suite Cross-Check
+### Step 9: SSO Federated Login (Phase 7)
+
+Spec: [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md). Part A needs no identity provider and runs against the Terminal 1 API as started in Step 1. Part B needs real Google OAuth client credentials. Part C covers Steps 7.3–7.5 (profile-page linking, rate limiting, Angular parity) and reuses Part B's signed-in SSO user.
+
+#### Part A — SSO disabled by default, and the endpoints fail safely
+
+With no `Sso:Providers` credentials configured (the shipped `appsettings.json` template):
+```powershell
+# 1. No providers are advertised
+Invoke-RestMethod -SkipCertificateCheck https://localhost:7285/api/auth/sso/providers   # Expect: empty list
+
+# 2. Starting a sign-in for an unconfigured provider is rejected
+try { Invoke-WebRequest -SkipCertificateCheck https://localhost:7285/api/auth/sso/google/login }
+catch { $_.Exception.Response.StatusCode.value__ }   # Expect: 404
+
+# 3. A made-up one-time code cannot be exchanged for a JWT
+try {
+    Invoke-RestMethod -SkipCertificateCheck -Method Post -Uri https://localhost:7285/api/auth/sso/exchange `
+      -ContentType "application/json" -Body '{"code":"not-a-real-code"}'
+} catch { $_.Exception.Response.StatusCode.value__ }   # Expect: 400
+```
+
+**Verification Checklist:**
+- [ ] `/api/auth/sso/providers` returns `[]`; `/login` returns `404`; `/exchange` with an unknown code returns `400`.
+- [ ] The React login page (`http://localhost:5173/login`) shows **no** "Continue with …" buttons.
+- [ ] Password login for Author Alpha (Step 2) still works unchanged.
+
+#### Part B — Live Google round trip
+
+**One-time setup**
+1. In Google Cloud Console → *APIs & Services* → *Credentials*, create an **OAuth client ID** (type *Web application*) with authorised redirect URI `https://localhost:7285/signin-google`.
+2. Store the credentials in API User Secrets (never in `appsettings*.json`):
+   ```powershell
+   $api = "Publishing-Tracker/apps/api/src/PublishingTracker.Api"
+   dotnet user-secrets --project $api set "Sso:Providers:google:Authority" "https://accounts.google.com"
+   dotnet user-secrets --project $api set "Sso:Providers:google:ClientId" "<client-id>"
+   dotnet user-secrets --project $api set "Sso:Providers:google:ClientSecret" "<client-secret>"
+   ```
+3. Restart Terminal 1 with the UI callback URL added (`appsettings.Development.json` is gitignored, so pass it explicitly):
+   ```powershell
+   $env:Sso__FrontendCallbackUrl="http://localhost:5173/auth/sso/callback"
+   dotnet run --project Publishing-Tracker/apps/api/src/PublishingTracker.Api --launch-profile https
+   ```
+   **Expected:** the API starts. If it stops with `Invalid SSO configuration: …`, a provider is only partially configured or the callback URL is missing. That is the intended fail-fast behaviour.
+4. Terminal 3 — start the React UI against the HTTPS API:
+   ```powershell
+   cd Publishing-Tracker/apps/ui-react/publishing-tracker-ui
+   $env:VITE_API_BASE_URL="https://localhost:7285"
+   npm run dev
+   ```
+   Open `https://localhost:7285/health/live` in the same browser once and accept the dev certificate, otherwise the browser blocks the redirect back from Google.
+
+**B1 — New user sign-up via Google**
+1. Open `http://localhost:5173/login`. A **Continue with Google** button appears below the password form.
+2. Click it and sign in with a Google account whose email is **not** already registered.
+3. You land on `/dashboard`, signed in.
+
+- [ ] The address bar went through `/auth/sso/callback` and the final URL contains **no** `code=` parameter.
+- [ ] Browser devtools → *Application* → *Local Storage*: `token` is present and decodes to the same claim shape as Step 2 (`nameid`, `iat`, `email`, `given_name`, role).
+- [ ] Database: a new `Users` row with `PasswordHash` **NULL**, and one `UserExternalLogins` row (`Provider = google`, `Issuer = https://accounts.google.com`):
+  ```powershell
+  docker exec -it publishingtracker-postgres psql -U postgres -d publishingtracker_dev -c `
+    'SELECT u."Email", u."PasswordHash" IS NULL AS sso_only, l."Provider", l."Issuer" FROM "Users" u JOIN "UserExternalLogins" l ON l."UserId" = u."Id";'
+  ```
+- [ ] Cookies for `localhost:7285`: the `__pt_sso` cookie is **gone** after completion.
+
+**B2 — Returning user**
+Log out, then sign in with Google again with the same account.
+- [ ] Lands on `/dashboard`; no second `Users` or `UserExternalLogins` row is created; `LastLoginAt` advanced.
+
+**B3 — SSO-only user cannot use password login**
+```powershell
+try {
+    Invoke-RestMethod -SkipCertificateCheck -Method Post -Uri https://localhost:7285/api/auth/login `
+      -ContentType "application/json" -Body '{"email":"<your-google-email>","password":"anything"}'
+} catch { $_.Exception.Response.StatusCode.value__ }   # Expect: 401 "Invalid email or password." (no 500)
+```
+
+**B4 — One-time code cannot be replayed**
+In devtools → *Network*, find the `POST /api/auth/sso/exchange` request from B2 and copy its `code`:
+```powershell
+try {
+    Invoke-RestMethod -SkipCertificateCheck -Method Post -Uri https://localhost:7285/api/auth/sso/exchange `
+      -ContentType "application/json" -Body '{"code":"<copied-code>"}'
+} catch { $_.Exception.Response.StatusCode.value__ }   # Expect: 400
+```
+
+**B5 — Email collision with an existing password account**
+1. Register a password account (`/register`) using the email of a **second** Google account.
+2. *Linking disabled (shipped default for every provider):* sign in with that Google account as-is, no config change needed.
+   - [ ] Callback page shows *"An account with this email already exists. Sign in with your password instead."*; no `UserExternalLogins` row is created; the `Users` row count for that email is still 1.
+3. *Linking enabled but the existing account has a password (the pre-hijack case — must still be refused):* set `Sso:Providers:google:AllowEmailLinking` to `true` (`dotnet user-secrets --project Publishing-Tracker/apps/api/src/PublishingTracker.Api set "Sso:Providers:google:AllowEmailLinking" "true"`), restart the API, and sign in with the same Google account again.
+   - [ ] Still refused with the same message as step 2, even though linking is now enabled; no `UserExternalLogins` row is created. This is the account-pre-hijack fix: a password account's email is never auto-linked, regardless of `AllowEmailLinking`.
+4. *Linking enabled, target account is SSO-only (the one case the flag is actually for):* unlink/remove the password account's password via the Profile page or sign up a fresh Google-only account, sign out, then sign in with a **different** Google account that shares its email (e.g. by creating a Google test account at the same address pattern, or using an existing SSO-only user's email at a second provider). With `AllowEmailLinking: true` from step 3 still set:
+   - [ ] Sign-in succeeds as the **existing** SSO-only user (same `Users.Id`); a new `UserExternalLogins` row now points at it.
+   - Remove the `AllowEmailLinking` override afterward (`dotnet user-secrets ... remove "Sso:Providers:google:AllowEmailLinking"`) to restore the shipped default.
+
+**B5a — Case-insensitive duplicate registration is refused**
+1. Register a password account with email `Test.User@Example.com`.
+2. Attempt to register a second account with `test.user@example.com` (same address, different case).
+   - [ ] `400` / `"Email already exists."`, not a second `Users` row.
+
+**B6 — Role-change re-login still enforced for SSO users**
+As an Admin, promote or demote the SSO user from B1 (`/admin/users`), then make any API call as that SSO user.
+- [ ] The SSO user's next request returns `401` ("Your role has been updated…") and the UI sends them back to `/login`; signing in with Google again issues a token with the new role.
+
+**B7 — Agent accepts the SSO-issued JWT**
+Copy `token` from Local Storage into `$tokenSso`, then:
+```powershell
+Invoke-RestMethod -SkipCertificateCheck -Method Post -Uri https://localhost:7290/api/agent/query `
+  -Headers @{ Authorization = "Bearer $tokenSso" } -ContentType "application/json" `
+  -Body '{"question":"Which of my books are missing metadata?"}' | ConvertTo-Json -Depth 8
+```
+- [ ] Returns a normal response (an empty catalogue answer is fine for a new user), not `401`. Tenant isolation from Step 7 applies to this user too.
+
+*(Microsoft personal accounts: repeat B1–B3 with an Entra app registration, `Authority = https://login.microsoftonline.com/consumers/v2.0` and redirect URI `https://localhost:7285/signin-microsoft`. `AllowEmailLinking` must stay `false` for Microsoft. See the spec, §2.)*
+
+#### Part C — Steps 7.3–7.5: profile linking, rate limiting, Angular parity
+
+**C1 — Link a second provider from the profile page**
+Signed in as the SSO user from B1, open `http://localhost:5173/profile`.
+- [ ] A "Linked Sign-In Providers" card lists the Google link from B1, with an **Unlink** button and no "Set Password" form change yet (the user has a password unless they came from B4).
+- [ ] If a second provider (e.g. Microsoft) is configured, a "Link Microsoft" button appears; clicking it full-page-navigates through the IdP and returns to `/profile?linked=microsoft`, which shows a success message and the new provider in the list.
+- [ ] Database: a second `UserExternalLogins` row for the same `UserId`, distinct `(Issuer, Subject)`.
+
+**C2 — Unlink is blocked when it would remove the last sign-in method**
+As an SSO-only user (`PasswordHash IS NULL`) with exactly one linked provider:
+- [ ] The **Unlink** button is disabled with a tooltip explaining why. If called directly (`DELETE /api/auth/sso/links/{id}`), the API returns `400` with "Cannot unlink: this is your only sign-in method."
+
+**C3 — Set a password, then unlink becomes possible**
+Still as that SSO-only user, use the "Set a Password" form on the profile page.
+- [ ] Succeeds; the profile page now shows "Change Password" instead; `Users.PasswordHash` is no longer `NULL`; the previously-disabled **Unlink** button is now enabled and succeeds.
+
+**C4 — Rate limiting on `/login` and `/exchange`**
+```powershell
+1..11 | ForEach-Object {
+    try { Invoke-WebRequest -SkipCertificateCheck -Method Post -Uri https://localhost:7285/api/auth/sso/exchange -Body (@{code="bogus"} | ConvertTo-Json) -ContentType "application/json" }
+    catch { $_.Exception.Response.StatusCode }
+}
+```
+- [ ] The first several requests return `400` (invalid code); after 10 requests within a minute, further requests from the same client return `429`.
+
+**C5 — Angular parity**
+Start the Angular app (`ng serve`) against the same API and open its login page.
+- [ ] The same "Continue with {displayName}" link(s) appear as on the React login page, and completing the flow lands on `/dashboard` with a working session (`localStorage.token` set).
+- [ ] An invalid/expired code at `auth/sso/callback` shows "Sign-in failed. Please try again." with a link back to `/login`, matching the React behaviour.
+
+---
+
+### Step 10: Observability & Automated Suite Cross-Check
 
 1. **Redacted Telemetry Confirmation:**
    - Review Terminal 2 (`PublishingTracker.Agent`) logs or configure an OTLP collector (`$env:OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317"`) before starting the Agent.
    - Verify OpenTelemetry spans (`agent.run`, `agent.model_turn`, `agent.tool_call`) record `agent.prompt_version = "v1"`, turn numbers, tool names, and durations — while never logging raw user prompts, RAG excerpts, JWTs, or AI API keys.
-2. **Automated Regression Matrix Confirmation (`186/186` Solution Tests):**
+2. **Automated Regression Matrix Confirmation** (`PublishingTracker.Api.Tests` `131/131`, including `67` Phase 7 SSO tests across `Phase7SsoTests.cs`, `Phase7Point3ProfileLinkingTests.cs` and `Phase7Point4ProductionHardeningTests.cs`; `PublishingTracker.Agent.Tests` unchanged at `83/83`; Angular `68/68`, including `16` new Step 7.5 tests):
    ```powershell
-   # Offline + PostgreSQL Layer 2 regression suite (181 tests passing; port 5435 Postgres active)
+   # Offline + PostgreSQL Layer 2 regression suite (port 5435 Postgres active)
    dotnet test Publishing-Tracker/apps/api/PublishingTracker.Api.sln --configuration Release -m:1 /nodeReuse:false /p:UseSharedCompilation=false --filter "Category!=LiveEval"
 
    # Opt-in Layer 3 live smoke & regression suite (5 tests)
    $env:RUN_LIVE_EVALS="true"
    $env:GEMINI_API_KEY="<your-gemini-key>"
    dotnet test Publishing-Tracker/apps/api/tests/PublishingTracker.Evals --filter "Category=LiveEval"
+
+   # React SSO login + callback tests (5 tests, Jest)
+   cd Publishing-Tracker/apps/ui-react/publishing-tracker-ui
+   npx jest src/pages/__tests__/Sso.test.tsx
+
+   # Angular SSO login + callback tests (requires CHROME_BIN pointed at a local Chrome install)
+   cd Publishing-Tracker/apps/ui-angular/publishing-tracker-ui-angular
+   ng test --watch=false --browsers=ChromeHeadless
    ```
+   Note: the combined solution-wide total shown by the first command includes `PublishingTracker.Evals` tests that require a live Postgres on port 5435; this walkthrough does not assert a single aggregate pass count across all suites, since that depends on your local environment.

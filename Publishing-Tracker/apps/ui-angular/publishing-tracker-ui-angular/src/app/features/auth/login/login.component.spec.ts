@@ -14,7 +14,9 @@ describe('LoginComponent', () => {
   let router: Router;
 
   beforeEach(async () => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['login']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'getSsoProviders', 'getSsoLoginUrl']);
+    authServiceSpy.getSsoProviders.and.returnValue(of([]));
+    authServiceSpy.getSsoLoginUrl.and.callFake((name: string) => `/api/auth/sso/${name}/login`);
 
     await TestBed.configureTestingModule({
       imports: [
@@ -65,5 +67,35 @@ describe('LoginComponent', () => {
     authService.login.and.returnValue(throwError(() => new Error('Failed login')));
     component.onSubmit();
     expect(component.error).toBe('Failed to login.');
+  });
+
+  describe('SSO providers', () => {
+    it('should have no providers when none are configured', () => {
+      expect(component.ssoProviders).toEqual([]);
+    });
+
+    it('should render a login link per enabled provider', async () => {
+      authService.getSsoProviders.and.returnValue(of([
+        { name: 'google', displayName: 'Google' },
+        { name: 'microsoft', displayName: 'Microsoft' }
+      ]));
+      component.ngOnInit();
+      fixture.detectChanges();
+
+      const links = fixture.nativeElement.querySelectorAll('[data-cy^="sso-login-"]');
+      expect(links.length).toBe(2);
+      expect(links[0].getAttribute('href')).toBe('/api/auth/sso/google/login');
+    });
+
+    it('should render no SSO section when the provider list is empty', () => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-cy="sso-providers"]')).toBeNull();
+    });
+
+    it('should fall back to an empty list if the providers call fails', () => {
+      authService.getSsoProviders.and.returnValue(throwError(() => new Error('boom')));
+      component.ngOnInit();
+      expect(component.ssoProviders).toEqual([]);
+    });
   });
 });

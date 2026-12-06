@@ -24,5 +24,8 @@ export const UserAxiosAdapter: IUserPort = {
     },
     changePassword: async (oldPassword: string, newPassword: string): Promise<void> => {
         await axiosClient.put(`${API_URL}/me/password`, { oldPassword, newPassword });
+    },
+    setPassword: async (newPassword: string): Promise<void> => {
+        await axiosClient.put(`${API_URL}/me/password/set`, { newPassword });
     }
 };

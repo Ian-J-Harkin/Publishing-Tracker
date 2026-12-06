@@ -5,6 +5,7 @@ namespace PublishingTracker.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     IQueryable<User> Users { get; }
+    IQueryable<UserExternalLogin> UserExternalLogins { get; }
     IQueryable<Book> Books { get; }
     IQueryable<Edition> Editions { get; }
     IQueryable<PlatformEditionMetadata> PlatformEditionMetadata { get; }
@@ -13,5 +14,6 @@ public interface IApplicationDbContext
     IQueryable<ImportJob> ImportJobs { get; }
 
     void Add<T>(T entity) where T : class;
+    void Remove<T>(T entity) where T : class;
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

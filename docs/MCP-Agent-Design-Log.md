@@ -10,12 +10,13 @@ Companion document to [MCP-Agent-Project-Plan.md](../MCP-Agent-Project-Plan.md).
 - [Phase 4 — RAG Module with Tenant-Bound pgvector Retrieval](Phase-4-RAG-Module-with-pgvector.md) — ✅ **Completed** (16/16 Phase 4 tests, 58/58 Agent tests, 122/122 total passing)
 - [Phase 5 — Layered Evaluation Strategy & Continuous Verification](Phase-5-Layered-Evaluation-Strategy.md) — ✅ **Completed** (39/39 Phase 5 tests, 161/161 total passing)
 - [Phase 6 — Deployment, Containerization, & Operational Readiness](Phase-6-Deployment-and-Operational-Readiness.md) — ✅ **Completed** (186/186 solution tests passing, complete container & Neon Bicep runbook)
+- [Phase 7 — SSO via Federated Login (Option A)](Phase-7-SSO-Federated-Login.md) — 🟡 **Steps 7.1–7.2 implemented** (36/36 Phase 7 API tests + 5 React tests, 222/222 total passing; live identity-provider round trip pending; **Step 7.3 Profile-page account linking is the next to-do**)
 
 **Operational & Integration Guides:**
 - [MCP User & Integration Guide](MCP-User-Guide.md) — How to authenticate and connect desktop/IDE clients (Claude Desktop, Cursor) or programmatic callers.
 - [MCP Testing & Verification Guide](MCP-Testing-Guide.md) — How to run the automated xUnit suite and perform manual JSON-RPC verification with curl/PowerShell.
 - [Human User Testing Walkthrough](Human-User-Testing-Walkthrough.md) — Original intent fulfillment matrix and step-by-step end-to-end acceptance walkthrough.
-- [MCP & Agent Programming Guide](MCP-Agent-Programming-Guide.md) — Reference inventory of functions, contracts, endpoints, and file locations added across Phases 0–6.
+- [MCP & Agent Programming Guide](MCP-Agent-Programming-Guide.md) — Reference inventory of functions, contracts, endpoints, and file locations added across Phases 0–7.
 
 This log records Architecture Decision Records (ADRs), design Q&As, and concrete technical contracts (tool I/O schemas, metadata completeness rules, identity propagation, output schemas, and evaluation specs) so the master project plan stays concise while implementation details remain explicit and traceable.
 
@@ -135,6 +136,25 @@ This log records Architecture Decision Records (ADRs), design Q&As, and concrete
   4. **Migration & Dependency Synchronization:** Gate database migrations on `Database:MigrateOnStartup` in `PublishingTracker.Api`; configure `PublishingTracker.Agent` with `depends_on: { api: { condition: service_healthy }, postgres: { condition: service_healthy } }` to ensure schema readiness before bootstrapping or RAG seeding.
   5. **Shutdown Budget Alignment:** Configure `HostOptions.ShutdownTimeout = 75s` and Docker Compose `stop_grace_period = 80s` so in-flight queries (bounded by `AgentLoopOptions.OverallTimeout = 60s`) terminate cleanly without SIGKILL corruption.
 - **Consequences:** Provides a hardened, shell-free container footprint, guarantees zero insecure cleartext HTTP in production, eliminates startup race conditions, and ensures clean operational lifecycle management.
+
+### ADR-012: SSO via Federated Login That Keeps the API-Issued JWT (Option A)
+- **Status:** Accepted (Phase 7, Steps 7.1–7.2 implemented)
+- **Context:**
+  - Users want "Sign in with Google / Microsoft" instead of, or as well as, email and password.
+  - The whole trust chain is built on the API's own HMAC-SHA256 JWT: integer `NameId` + `iat` (ADR-005, `RoleValidationMiddleware`), identical validation in the Agent, and per-request forwarding of the caller's token from the Agent to `/mcp` (`PerRequestBearerHandler`).
+  - Letting an external IdP issue the bearer token (Option B) would require rewriting validation in both hosts, moving users to string subject IDs, reworking role-change invalidation, and solving the Agent → MCP audience problem (On-Behalf-Of or a shared audience).
+- **Decision:**
+  1. **Federate login only.** The API runs an OIDC authorization-code + PKCE flow per configured provider, resolves a local `User`, and issues the **unchanged** `TokenService` JWT. No downstream component changes.
+  2. **Identity key is the validated `(iss, sub)` pair**, stored in a new `UserExternalLogins` table, never the email.
+  3. **Email linking is opt-in per provider** and requires `email_verified = true`. Otherwise an email collision is refused (`email_in_use`). Defaults: Google `true`, Microsoft `false` (Entra emits no `email_verified`; tenant-controlled `email` enables "nOAuth" takeover).
+  4. **No token in URLs.** The callback redirects with a random single-use 60-second code; the UI redeems it with `POST /api/auth/sso/exchange`. The redirect target is the fixed configured `Sso:FrontendCallbackUrl` (no `returnUrl`, no open redirect).
+  5. **Off by default, fail fast.** Providers register only with complete `Authority`/`ClientId`/`ClientSecret`; partial or insecure configuration aborts startup. Secrets follow the 3-tier model (User Secrets, `/run/secrets/`, Key Vault).
+  6. **`User.PasswordHash` becomes nullable**: SSO-only users have no password; password login and change-password refuse them cleanly.
+- **Consequences:**
+  - Small blast radius: auth endpoints, `User` model, login page. Agent, MCP and role-change enforcement apply to SSO users unchanged.
+  - Not provided: enterprise SAML, IdP-enforced MFA/conditional access, single logout. Moving to Option B later reuses the `UserExternalLogins` mapping.
+  - The in-memory one-time code store limits SSO to a single API instance until a shared store is added (Step 7.4).
+  - The `AddUserExternalLogins` migration is effectively forward-only once SSO-only users (null password hashes) exist.
 
 ---
 

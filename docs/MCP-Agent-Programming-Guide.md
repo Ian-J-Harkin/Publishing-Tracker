@@ -1,6 +1,6 @@
 # PublishingTracker MCP & Agent — Programming Guide
 
-Developer reference and walkthrough of the **PublishingTracker MCP Server**, **PublishingTracker.Agent**, **PublishingTracker.Rag**, **PublishingTracker.Evals**, and **PublishingTracker.HealthProbe** implementation across **Phases 0–6 (Complete)**. Companion to [MCP-User-Guide.md](MCP-User-Guide.md), [MCP-Testing-Guide.md](MCP-Testing-Guide.md), [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md), [Deployment-and-Operations-Guide.md](Deployment-and-Operations-Guide.md), and [MCP-Agent-Design-Log.md](MCP-Agent-Design-Log.md).
+Developer reference and walkthrough of the **PublishingTracker MCP Server**, **PublishingTracker.Agent**, **PublishingTracker.Rag**, **PublishingTracker.Evals**, and **PublishingTracker.HealthProbe** implementation across **Phases 0–6 (Complete)**, plus **Phase 7 SSO federated login** (Steps 7.1–7.2; see [§10](#10-phase-7-sso-federated-login-symbols)). Companion to [MCP-User-Guide.md](MCP-User-Guide.md), [MCP-Testing-Guide.md](MCP-Testing-Guide.md), [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md), [Deployment-and-Operations-Guide.md](Deployment-and-Operations-Guide.md), and [MCP-Agent-Design-Log.md](MCP-Agent-Design-Log.md).
 
 ---
 
@@ -19,8 +19,8 @@ Publishing-Tracker/apps/api/
     PublishingTracker.Api/              # REST endpoints + hosted Streamable HTTP /mcp endpoint
     PublishingTracker.Agent/            # ASP.NET Core Agent Host, IChatClient loop, CompositeToolProvider, EvidenceLedger
   tests/
-    PublishingTracker.Api.Tests/        # Phase 0 baseline + Phase 1 API & Streamable HTTP MCP integration tests (54 tests)
-    PublishingTracker.Agent.Tests/      # Phases 2–4 loop, auth, provider, evidence, validation, RAG & Phase 6 deployment (79 tests)
+    PublishingTracker.Api.Tests/        # Phase 0 baseline, Phase 1 API & Streamable HTTP MCP integration, Phase 7 SSO (100 tests)
+    PublishingTracker.Agent.Tests/      # Phases 2–4 loop, auth, provider, evidence, validation, RAG & Phase 6 deployment (83 tests)
     PublishingTracker.Evals/            # Phase 5 (Complete): Multi-tiered continuous evaluation harness (39 tests)
   tools/
     PublishingTracker.HealthProbe/      # Phase 6 (Complete): Standalone healthcheck probe for chiseled containers
@@ -33,7 +33,7 @@ Publishing-Tracker/apps/api/
 | `PublishingTracker.Infrastructure` | `Npgsql` DbContext, `RagDocumentChunk` store, and JWT generation | [TokenService.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/Authentication/TokenService.cs), [PublishingTrackerDbContext.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/Persistence/PublishingTrackerDbContext.cs) |
 | `PublishingTracker.Mcp` | Read-only MCP tool definitions backed by `MediatR` | [CatalogueMcpTools.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Mcp/Tools/CatalogueMcpTools.cs) |
 | `PublishingTracker.Rag` | Vector math, markdown chunking, ingestion, and host-bound search tool | [VectorMath.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Rag/Services/VectorMath.cs), [MarkdownChunker.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Rag/Services/MarkdownChunker.cs), [RagIngestionService.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Rag/Services/RagIngestionService.cs), [RagRetrievalService.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Rag/Services/RagRetrievalService.cs), [RagSearchToolFactory.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Rag/Tools/RagSearchToolFactory.cs) |
-| `PublishingTracker.Api` | Maps `/api/books/*` REST routes and `/mcp` MCP transport | [Program.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Program.cs), [BookEndpoints.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Endpoints/BookEndpoints.cs) |
+| `PublishingTracker.Api` | Maps `/api/books/*` REST routes, `/mcp` MCP transport and (Phase 7) `/api/auth/sso/*` | [Program.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Program.cs), [BookEndpoints.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Endpoints/BookEndpoints.cs), [SsoEndpoints.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Endpoints/SsoEndpoints.cs) |
 | `PublishingTracker.Agent` | Authenticated two-stage agent orchestrator, composite tool provider & output verification | [Program.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Program.cs), [AgentLoopRunner.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Orchestration/AgentLoopRunner.cs), [CompositeToolProvider.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Mcp/CompositeToolProvider.cs), [EvidenceLedger.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Orchestration/EvidenceLedger.cs), [AgentOutputValidator.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Validation/AgentOutputValidator.cs) |
 | `PublishingTracker.Evals` | ✅ *Phase 5 (Complete)*: Continuous offline & live evaluation harness (39 tests) | [Phase-5-Layered-Evaluation-Strategy.md](Phase-5-Layered-Evaluation-Strategy.md) |
 | `PublishingTracker.HealthProbe` | ✅ *Phase 6 (Complete)*: Minimal native HTTP health check probe for chiseled containers | [Program.cs](../Publishing-Tracker/apps/api/tools/PublishingTracker.HealthProbe/Program.cs) |
@@ -268,3 +268,43 @@ Phase 6 implements production-ready containerization and operational hardening:
 | Startup Migration & Demo Seeding Synchronization | [Program.cs (Api)](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Program.cs), [DevelopmentCatalogSeeder.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/Persistence/DevelopmentCatalogSeeder.cs), [Program.cs (Agent)](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Program.cs) & [docker-compose.yml](../Publishing-Tracker/apps/api/docker-compose.yml) | ✅ Implemented (Steps 6.2–6.3). `Database:MigrateOnStartup` and `Database:SeedDemoCatalogOnStartup` govern migrations and idempotent demo seeding on the Api container; Agent verifies `rag_document_chunks` readiness on startup and waits for Api healthy condition before bootstrapping. |
 | OpenTelemetry OTLP Trace Export | [Program.cs (Agent)](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Program.cs) | ✅ Implemented (Step 6.3). Attaches `OpenTelemetry.Exporter.OpenTelemetryProtocol` (`AddOtlpExporter()`) when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured (`EnableSensitiveData = false`). |
 | Multi-Stage Chiseled Dockerfiles & Compose Hardening | [Dockerfile (Api)](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Dockerfile), [Dockerfile (Agent)](../Publishing-Tracker/apps/api/src/PublishingTracker.Agent/Dockerfile) & [docker-compose.yml](../Publishing-Tracker/apps/api/docker-compose.yml) | ✅ Implemented (Steps 6.1–6.2). Minimal non-root UID 1654:1654 containers on `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled` with `read_only: true` and `tmpfs: /tmp`. |
+
+---
+
+## 10. Phase 7 SSO Federated Login Symbols
+
+Phase 7 adds OpenID Connect sign-in **in front of** the existing token model: the API authenticates the user at an external provider, resolves a local `User`, and issues the normal `TokenService` JWT. Nothing downstream (Agent JWT validation, `PerRequestBearerHandler`, `RoleValidationMiddleware`, MCP tools) changes. Design: [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md) and ADR-012 in [MCP-Agent-Design-Log.md](MCP-Agent-Design-Log.md).
+
+### 10.1 Symbols by Layer
+
+| Symbol | File Location | Responsibility |
+|---|---|---|
+| `User.PasswordHash` (now `string?`), `User.HasPassword`, `User.CreateExternal(email, firstName, lastName, role)`, `User.ExternalLogins` | [User.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Domain/Entities/User.cs) | SSO-only users have no password. `CreateExternal` enforces the same email/role invariants as `Create`. |
+| `UserExternalLogin` (`Provider`, `Issuer`, `Subject`, `EmailAtLink`, `CreatedAt`, `LastLoginAt`), `Create(...)`, `RecordLogin()` | [UserExternalLogin.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Domain/Entities/UserExternalLogin.cs) | Links a user to an external identity keyed on validated `(iss, sub)`. |
+| `UserExternalLoginConfiguration` | [UserExternalLoginConfiguration.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/Persistence/Configurations/UserExternalLoginConfiguration.cs) | Table `UserExternalLogins`; unique index `(Issuer, Subject)`; FK to `Users` with cascade delete. Migration `AddUserExternalLogins`. |
+| `IApplicationDbContext.UserExternalLogins` | [IApplicationDbContext.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Application/Interfaces/IApplicationDbContext.cs) | Query surface for the handler (no tenant query filter; lookups are by identity). |
+| `FederatedLoginCommand(Provider, ExternalIdentity, FederatedLoginPolicy)` → `Result<AuthResponse>`, `FederatedLoginCommandHandler`, `ExternalIdentity`, `FederatedLoginPolicy(AllowEmailLinking, AllowSignup)`, `FederatedLoginErrors` | [FederatedLoginCommand.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Application/Auth/Sso/FederatedLoginCommand.cs) | Find-or-create logic: existing link → verified-email link (only if allowed **and** the existing account has no password — the pre-hijack guard) → refuse collision (`email_in_use`) → new user (first user becomes `Admin`). Email matching uses the normalized form (`EmailNormalizer`). Error codes double as UI `?error=` values. |
+| `ISsoCodeStore.Issue(AuthResponse)`, `TryRedeem(code, out AuthResponse?)` | [ISsoCodeStore.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Application/Interfaces/ISsoCodeStore.cs) | Single-use handoff so the JWT never appears in a redirect URL. |
+| `InMemorySsoCodeStore` (singleton; `TimeProvider` + lifetime injectable for tests) | [InMemorySsoCodeStore.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/Authentication/InMemorySsoCodeStore.cs) | 32-byte base64url codes, 60 s TTL, atomic `ConcurrentDictionary.TryRemove`. Process-local: replace behind the interface for multi-instance (Step 7.4). |
+| `SsoOptions` / `SsoProviderOptions` (`EnabledProviders`, `TryGetEnabled`, `Validate(isDevelopmentOrTesting)`) | [SsoOptions.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Sso/SsoOptions.cs) | Binds the `Sso` section; returns configuration errors (partial provider, bad key, non-HTTPS authority/callback). |
+| `SsoAuthenticationExtensions.AddSso(this AuthenticationBuilder, IConfiguration, IHostEnvironment)`, `SchemeFor(key)`, `ExternalCookieScheme = "sso-external"` | [SsoAuthenticationExtensions.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Sso/SsoAuthenticationExtensions.cs) | Validates options (throws on error), registers the 5-minute `__pt_sso` cookie and one `AddOpenIdConnect("sso-<key>")` per enabled provider: code flow + PKCE, `ResponseMode=query`, `MapInboundClaims=false`, `SaveTokens=false`, `CallbackPath=/signin-<key>`; `OnRemoteFailure` redirects to the UI with `error=sso_failed`. |
+| `SsoEndpoints.MapSsoEndpoints()`, `ToExternalIdentity(ClaimsPrincipal)` | [SsoEndpoints.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/Endpoints/SsoEndpoints.cs) | `GET providers`, `GET {provider}/login` (challenge), `GET {provider}/complete` (reads and clears the cookie, checks the `sso_provider` property, sends `FederatedLoginCommand`, issues a code), `POST exchange`. |
+| `LoginUserQueryHandler`, `ChangePasswordCommandHandler` | [LoginUserQuery.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Application/Auth/Queries/LoginUserQuery.cs), [ChangePasswordCommand.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Application/Users/Commands/ChangePasswordCommand.cs) | Guard `PasswordHash is null` (no BCrypt call on null). |
+| `IAuthPort.getSsoProviders()`, `getSsoLoginUrl(name)`, `exchangeSsoCode(code)`; `SsoProvider` type | [ports/index.ts](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/ports/index.ts), [AuthAxiosAdapter.ts](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/adapters/AuthAxiosAdapter.ts), [auth.ts](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/types/auth.ts) | React port/adapter additions. `getSsoLoginUrl` builds an absolute URL from `VITE_API_BASE_URL` for full-page navigation. |
+| `LoginPage` SSO buttons, `SsoCallbackPage` (`/auth/sso/callback`) | [LoginPage.tsx](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/pages/LoginPage.tsx), [SsoCallbackPage.tsx](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/pages/SsoCallbackPage.tsx), [App.tsx](../Publishing-Tracker/apps/ui-react/publishing-tracker-ui/src/App.tsx) | Buttons render only for enabled providers. The callback strips `code` from history, redeems it once (a `useRef` guard makes it StrictMode-safe) and calls `AuthContext.login(token)`. |
+
+### 10.2 Request Flow
+
+```text
+LoginPage ──navigate──▶ GET /api/auth/sso/google/login ──Challenge("sso-google")──▶ IdP /authorize (PKCE)
+IdP ──302──▶ GET /signin-google (OpenIdConnectHandler: code → id_token, validate iss/aud/nonce)
+         ──SignIn("sso-external") cookie──▶ 302 /api/auth/sso/google/complete
+complete: AuthenticateAsync("sso-external") → SignOut → ToExternalIdentity → FederatedLoginCommand
+         → TokenService.CreateToken(user) → ISsoCodeStore.Issue → 302 {FrontendCallbackUrl}?code=…
+SsoCallbackPage ──POST /api/auth/sso/exchange {code}──▶ AuthResponse ──▶ AuthContext.login(token)
+```
+
+### 10.3 Extension Points
+- **Add an OIDC provider:** configuration only: add `Sso:Providers:<key>` with `Authority`, `ClientId`, `ClientSecret`. Non-OIDC OAuth2 providers (e.g. GitHub) need an `AddOAuth` registration with custom claim mapping to `sub`/`iss`/`email` (out of scope).
+- **Shared code store:** implement `ISsoCodeStore` against Redis or PostgreSQL (`DELETE … RETURNING` for atomic redeem) and replace the singleton registration in [DependencyInjection.cs](../Publishing-Tracker/apps/api/src/PublishingTracker.Infrastructure/DependencyInjection.cs).
+- **Profile linking (Step 7.3, to do):** will add authenticated link/unlink endpoints reusing `UserExternalLogin.Create` and a "set password" command for SSO-only users.

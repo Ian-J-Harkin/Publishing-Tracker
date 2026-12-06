@@ -5,6 +5,7 @@ using PublishingTracker.Domain;
 using PublishingTracker.Domain.Entities;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Infrastructure.Persistence.Configurations;
+using PublishingTracker.Infrastructure.Persistence.Sso;
 using PublishingTracker.Rag.Contracts;
 using PublishingTracker.Rag.Entities;
 using PublishingTracker.Rag.Persistence;
@@ -27,6 +28,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     }
 
     public DbSet<User> Users { get; set; }
+    public DbSet<UserExternalLogin> UserExternalLogins { get; set; }
     public DbSet<Book> Books { get; set; }
     public DbSet<Edition> Editions { get; set; }  // ✅ ADD THIS
     public DbSet<PlatformEditionMetadata> PlatformEditionMetadata { get; set; }  // ✅ ADD THIS
@@ -35,7 +37,13 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     public DbSet<ImportJob> ImportJobs { get; set; }
     public DbSet<RagDocumentChunk> RagDocumentChunks { get; set; }
 
+    // Step 7.4: shared, multi-instance-safe SSO code stores. Not exposed via IApplicationDbContext —
+    // these are an Infrastructure persistence detail, not a domain concept.
+    public DbSet<SsoLoginCodeRecord> SsoLoginCodes { get; set; }
+    public DbSet<SsoLinkIntentCodeRecord> SsoLinkIntentCodes { get; set; }
+
     IQueryable<User> IApplicationDbContext.Users => Users;
+    IQueryable<UserExternalLogin> IApplicationDbContext.UserExternalLogins => UserExternalLogins;
     IQueryable<Book> IApplicationDbContext.Books => Books;
     IQueryable<Edition> IApplicationDbContext.Editions => Editions;
     IQueryable<PlatformEditionMetadata> IApplicationDbContext.PlatformEditionMetadata => PlatformEditionMetadata;
@@ -44,6 +52,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     IQueryable<ImportJob> IApplicationDbContext.ImportJobs => ImportJobs;
 
     void IApplicationDbContext.Add<T>(T entity) => Add(entity);
+    void IApplicationDbContext.Remove<T>(T entity) => Remove(entity);
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -53,6 +62,25 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         modelBuilder.ApplyConfiguration(new EditionConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformEditionMetadataConfiguration());
         modelBuilder.ApplyConfiguration(new RagDocumentChunkConfiguration());
+        modelBuilder.ApplyConfiguration(new UserConfiguration());
+        modelBuilder.ApplyConfiguration(new UserExternalLoginConfiguration());
+
+        modelBuilder.Entity<SsoLoginCodeRecord>(entity =>
+        {
+            entity.ToTable("SsoLoginCodes");
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(128);
+            entity.Property(e => e.ResponseJson).IsRequired();
+            entity.HasIndex(e => e.ExpiresAt);
+        });
+
+        modelBuilder.Entity<SsoLinkIntentCodeRecord>(entity =>
+        {
+            entity.ToTable("SsoLinkIntentCodes");
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(128);
+            entity.HasIndex(e => e.ExpiresAt);
+        });
 
         // ═══════════════════════════════════════════════════════════════
         // Sale Configuration

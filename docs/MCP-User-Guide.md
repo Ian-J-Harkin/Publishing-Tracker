@@ -1,6 +1,6 @@
 # PublishingTracker MCP & Agent — User & Integration Guide
 
-This guide describes how to connect to, authenticate with, and use the **PublishingTracker Model Context Protocol (MCP)** server hosted at `/mcp` inside `PublishingTracker.Api`, **PublishingTracker.Agent** (`POST /api/agent/query`), **PublishingTracker.Rag**, the **PublishingTracker.Evals** harness, and container deployment across **Phases 0–6 (Complete)**. For an end-to-end human acceptance test scenario, see [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md).
+This guide describes how to connect to, authenticate with, and use the **PublishingTracker Model Context Protocol (MCP)** server hosted at `/mcp` inside `PublishingTracker.Api`, **PublishingTracker.Agent** (`POST /api/agent/query`), **PublishingTracker.Rag**, the **PublishingTracker.Evals** harness, and container deployment across **Phases 0–6 (Complete)**, plus **Phase 7 SSO federated login (Steps 7.1–7.2 implemented; see [§2.1](#21-signing-in-with-sso-phase-7))**. For an end-to-end human acceptance test scenario, see [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md).
 
 ---
 
@@ -73,12 +73,9 @@ curl -X POST https://localhost:7285/api/auth/login \
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": 1,
-    "email": "author-a@example.test",
-    "fullName": "Author Alpha",
-    "role": "User"
-  }
+  "email": "author-a@example.test",
+  "firstName": "Author",
+  "lastName": "Alpha"
 }
 ```
 
@@ -86,6 +83,37 @@ curl -X POST https://localhost:7285/api/auth/login \
 - **Expiry:** Tokens expire after **60 minutes** (`DateTime.UtcNow.AddMinutes(60)`).
 - **`iat` Claim:** Tokens contain the `iat` (issued-at) claim, enforced by `RoleValidationMiddleware` to immediately invalidate tokens if user roles or permissions change.
 - **Unauthenticated Handling:** Any request to `/mcp` without a valid token immediately receives `401 Unauthorized`.
+
+### 2.1 Signing In with SSO (Phase 7)
+
+Users can also sign in with an external OpenID Connect provider (initially **Google** and **Microsoft**). SSO only changes *how a user proves who they are*: the API still issues **the same JWT** as password login, so everything in this guide — `/mcp`, `POST /api/agent/query`, token expiry and the `iat` role-change check — works identically for SSO users. Full specification: [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md).
+
+**In the React UI**
+1. Open the login page. One **Continue with {Provider}** button appears per enabled provider (none appear when SSO is not configured).
+2. Sign in at the provider. You are returned to `/auth/sso/callback`, which finishes sign-in and opens the dashboard.
+3. The token is stored exactly as for password login.
+
+**If sign-in is refused**, the callback page shows one of:
+
+| Message | Cause | What to do |
+|---|---|---|
+| *An account with this email already exists. Sign in with your password instead.* | A password account already uses this email, and the provider is not trusted to link it automatically | Sign in with the password (linking from the Profile page is planned for Step 7.3) |
+| *Your sign-in provider did not share an email address.* | The provider returned no `email` claim | Allow email sharing at the provider, or use password login |
+| *New accounts cannot be created with this provider.* | `AllowSignup` is `false` for that provider | Ask an administrator, or register with a password |
+| *Sign-in failed. Please try again.* | Any other failure (cancelled at the provider, expired or reused code) | Retry from the login page |
+
+**Things to know**
+- **SSO-only accounts have no password.** Password login for them returns the normal *Invalid email or password* response, and change-password is refused. A "set password" option is planned for Step 7.3.
+- **The first user ever created** (by password registration *or* SSO) becomes `Admin`; everyone else starts as `User`.
+- **Programmatic / MCP clients** (Claude Desktop, Cursor, scripts) still obtain a token through `POST /api/auth/login`. The SSO flow is browser-based. An SSO-only user can copy the token from the browser's Local Storage (`token`) for testing; it expires after 60 minutes like any other token.
+
+**SSO endpoints (for integrators)**
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/auth/sso/providers` | `[{ "name": "google", "displayName": "Google" }]` for enabled providers; `[]` when SSO is off |
+| `GET /api/auth/sso/{provider}/login` | Starts sign-in (browser navigation); `404` for an unknown or disabled provider |
+| `POST /api/auth/sso/exchange` | `{ "code": "…" }` → the same response body as `/api/auth/login`; `400` if the code is unknown, expired (60 s) or already used |
 
 ---
 

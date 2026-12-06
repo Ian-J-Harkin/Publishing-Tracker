@@ -43,6 +43,22 @@ param applicationInsightsName string
 @description('Neon Serverless PostgreSQL connection string stored in Azure Key Vault. Pass via secure CI secret.')
 param neonConnectionString string = ''
 
+@secure()
+@description('Optional Google SSO OAuth client ID, stored in Azure Key Vault (Step 7.4). Pass via secure CI secret.')
+param ssoGoogleClientId string = ''
+
+@secure()
+@description('Optional Google SSO OAuth client secret, stored in Azure Key Vault (Step 7.4). Pass via secure CI secret.')
+param ssoGoogleClientSecret string = ''
+
+@secure()
+@description('Optional Microsoft SSO OAuth client ID, stored in Azure Key Vault (Step 7.4). Pass via secure CI secret.')
+param ssoMicrosoftClientId string = ''
+
+@secure()
+@description('Optional Microsoft SSO OAuth client secret, stored in Azure Key Vault (Step 7.4). Pass via secure CI secret.')
+param ssoMicrosoftClientSecret string = ''
+
 @description('Azure Key Vault name.')
 param keyVaultName string
 
@@ -78,6 +94,10 @@ module keyVault './modules/keyvault.bicep' = {
     keyVaultName: keyVaultName
     tenantId: tenant().tenantId
     neonConnectionString: neonConnectionString
+    ssoGoogleClientId: ssoGoogleClientId
+    ssoGoogleClientSecret: ssoGoogleClientSecret
+    ssoMicrosoftClientId: ssoMicrosoftClientId
+    ssoMicrosoftClientSecret: ssoMicrosoftClientSecret
   }
 }
 

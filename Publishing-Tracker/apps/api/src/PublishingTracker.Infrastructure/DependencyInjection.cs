@@ -24,6 +24,10 @@ public static class DependencyInjection
         services.AddScoped<IQueryExecutor, QueryExecutor>();
 
         services.AddScoped<ITokenService, TokenService>();
+        // Step 7.4: a shared, database-backed code store, safe across multiple API instances
+        // (InMemorySsoCodeStore / InMemorySsoLinkIntentStore remain, single-instance only, for reference).
+        services.AddScoped<ISsoCodeStore, DbSsoCodeStore>();
+        services.AddScoped<ISsoLinkIntentStore, DbSsoLinkIntentStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<ICsvReader, CsvReaderService>();

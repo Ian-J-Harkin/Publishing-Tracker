@@ -9,6 +9,7 @@ using PublishingTracker.Api.Endpoints;
 using PublishingTracker.Application;
 using PublishingTracker.Infrastructure;
 using PublishingTracker.Api.Middleware;
+using PublishingTracker.Api.Sso;
 using System.Text;
 using PublishingTracker.Infrastructure.Configuration;
 using PublishingTracker.Infrastructure.Persistence;
@@ -80,8 +81,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-        
-    });
+
+    })
+    // Phase 7: federated SSO login. Providers register only when configured; the API still issues its own JWT.
+    .AddSso(builder.Configuration, builder.Environment);
 
 
 builder.Services.AddAuthorization();
@@ -92,6 +95,20 @@ builder.Services.AddMcpServer()
 
 builder.Services.AddMemoryCache();
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+
+// Step 7.4: rate limit the unauthenticated SSO entry points, keyed per client IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("sso", httpContext => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+});
 
 // ── Health Checks ─────────────────────────────────────────────────
 // NOTE: Planned migration to Application Insights for production telemetry.
@@ -199,8 +216,10 @@ app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRoleValidation();
+app.UseRateLimiter();
 
 app.MapAuthEndpoints();
+app.MapSsoEndpoints();
 app.MapBookEndpoints();
 app.MapSalesEndpoints();
 app.MapPlatformEndpoints();

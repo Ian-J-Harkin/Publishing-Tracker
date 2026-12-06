@@ -22,6 +22,28 @@ namespace PublishingTracker.Api.Tests
         }
 
         [Fact]
+        public void Create_NormalisesEmail()
+        {
+            var user = User.Create("  Test.User@Example.COM  ", "hash", "Test", "User");
+            Assert.Equal("test.user@example.com", user.Email);
+        }
+
+        [Fact]
+        public void CreateExternal_NormalisesEmail()
+        {
+            var user = User.CreateExternal("  Test.User@Example.COM  ", "Test", "User");
+            Assert.Equal("test.user@example.com", user.Email);
+        }
+
+        [Fact]
+        public void UpdateEmail_NormalisesEmail()
+        {
+            var user = User.Create("test@test.com", "hash", "Test", "User");
+            user.UpdateEmail("  New.Email@Example.COM  ");
+            Assert.Equal("new.email@example.com", user.Email);
+        }
+
+        [Fact]
         public void Promote_ChangesRoleToAdmin_AndSetsRoleChangedAt()
         {
             var user = User.Create("test@test.com", "hash", "Test", "User");

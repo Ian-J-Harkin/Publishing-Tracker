@@ -11,8 +11,14 @@ namespace PublishingTracker.Domain.Entities
         [EmailAddress]
         public string Email { get; private set; } = string.Empty;
 
-        [Required]
-        public string PasswordHash { get; private set; } = string.Empty;
+        /// <summary>
+        /// BCrypt hash, or null for users who sign in only through an external identity provider (SSO).
+        /// </summary>
+        public string? PasswordHash { get; private set; }
+
+        public bool HasPassword => PasswordHash is not null;
+
+        public ICollection<UserExternalLogin> ExternalLogins { get; private set; } = new List<UserExternalLogin>();
 
         [Required]
         public string FirstName { get; private set; } = string.Empty;
@@ -34,13 +40,27 @@ namespace PublishingTracker.Domain.Entities
         // Factory / invariant enforcement
         public static User Create(string email, string passwordHash, string firstName, string lastName, string role = "User")
         {
-            if (string.IsNullOrWhiteSpace(email))
+            var normalizedEmail = EmailNormalizer.Normalize(email);
+            if (string.IsNullOrWhiteSpace(normalizedEmail))
                 throw new ArgumentException("Email required", nameof(email));
             if (string.IsNullOrWhiteSpace(passwordHash))
                 throw new ArgumentException("PasswordHash required", nameof(passwordHash));
             if (role != "User" && role != "Admin")
                 throw new ArgumentException("Role must be 'User' or 'Admin'.", nameof(role));
-            return new User { Email = email, PasswordHash = passwordHash, FirstName = firstName, LastName = lastName, Role = role, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
+            return new User { Email = normalizedEmail, PasswordHash = passwordHash, FirstName = firstName, LastName = lastName, Role = role, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
+        }
+
+        /// <summary>
+        /// Creates a user who authenticates through an external identity provider and has no password.
+        /// </summary>
+        public static User CreateExternal(string email, string firstName, string lastName, string role = "User")
+        {
+            var normalizedEmail = EmailNormalizer.Normalize(email);
+            if (string.IsNullOrWhiteSpace(normalizedEmail))
+                throw new ArgumentException("Email required", nameof(email));
+            if (role != "User" && role != "Admin")
+                throw new ArgumentException("Role must be 'User' or 'Admin'.", nameof(role));
+            return new User { Email = normalizedEmail, PasswordHash = null, FirstName = firstName, LastName = lastName, Role = role, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
         }
 
         /// <summary>
@@ -89,10 +109,11 @@ namespace PublishingTracker.Domain.Entities
         /// </summary>
         public void UpdateEmail(string newEmail)
         {
-            if (string.IsNullOrWhiteSpace(newEmail))
+            var normalizedEmail = EmailNormalizer.Normalize(newEmail);
+            if (string.IsNullOrWhiteSpace(normalizedEmail))
                 throw new ArgumentException("Email cannot be empty.", nameof(newEmail));
 
-            Email = newEmail;
+            Email = normalizedEmail;
             UpdatedAt = DateTime.UtcNow;
         }
 

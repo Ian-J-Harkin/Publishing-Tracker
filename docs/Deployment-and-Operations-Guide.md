@@ -5,6 +5,7 @@ Production and operational guide for containerizing, deploying, and operating th
 - **`PublishingTracker.Agent`**: Authenticated two-stage agent orchestrator (`POST /api/agent/query`), semantic retrieval (`PublishingTracker.Rag`), and `CompositeToolProvider`.
 - **`PostgreSQL + pgvector`**: Relational book/edition catalog and vector embedding store (`vector(1536)`).
 - **`PublishingTracker.HealthProbe`**: Minimal AOT-ready native health probe executable for chiseled containers.
+- **Phase 7 SSO federated login** (optional, off by default): OpenID Connect sign-in hosted in `PublishingTracker.Api`. See [§8](#8-sso-federated-login-phase-7).
 
 ---
 
@@ -109,6 +110,7 @@ Because chiseled containers lack `curl` and `wget`, healthchecks are performed u
    - Evaluates `Database:MigrateOnStartup` (defaults to `Environment.IsDevelopment()`, or overridden via environment variable).
    - If enabled, runs `db.Database.Migrate()` to create/update relational tables and pgvector extension.
    - Becomes healthy once database connectivity is verified.
+   - Phase 7 adds migration `AddUserExternalLogins` (makes `Users.PasswordHash` nullable and creates `UserExternalLogins`). It applies through the same mechanism; see [§8.4](#84-database-migration).
 3. **`PublishingTracker.Agent`** boots:
    - Configured with `depends_on: { api: { condition: service_healthy }, postgres: { condition: service_healthy } }`.
    - Never runs migrations directly (single authoritative migration owner).
@@ -189,3 +191,60 @@ curl -s -X POST http://localhost:7290/api/agent/query \
 2. Update key in secrets vault (Azure Key Vault / AWS Secrets Manager).
 3. Restart `PublishingTracker.Api` and `PublishingTracker.Agent` simultaneously.
 4. Clients re-authenticate at `/api/auth/login` to obtain fresh tokens with the new key.
+
+---
+
+## 8. SSO Federated Login (Phase 7)
+
+Specification: [Phase-7-SSO-Federated-Login.md](Phase-7-SSO-Federated-Login.md). SSO is **off unless configured**: with no provider credentials the API starts normally, `GET /api/auth/sso/providers` returns `[]` and the UI shows no SSO buttons. Only `PublishingTracker.Api` needs SSO configuration. The Agent is unaffected because the API keeps issuing its own JWT.
+
+### 8.1 Configuration Keys
+
+| Key | Required when a provider is enabled | Notes |
+|---|---|---|
+| `Sso:FrontendCallbackUrl` | Yes | Absolute URL of the UI route `/auth/sso/callback`, e.g. `https://<ui-host>/auth/sso/callback`. Must be HTTPS outside Development/Testing. |
+| `Sso:Providers:<key>:Authority` | Yes | HTTPS OIDC issuer, e.g. `https://accounts.google.com`, or `https://login.microsoftonline.com/consumers/v2.0` (Microsoft personal accounts) or `https://login.microsoftonline.com/<tenant-id>/v2.0` (one organisation). Multi-tenant `common`/`organizations` is not supported. |
+| `Sso:Providers:<key>:ClientId` | Yes | **Secret store.** |
+| `Sso:Providers:<key>:ClientSecret` | Yes | **Secret store.** |
+| `Sso:Providers:<key>:DisplayName` | No | Button label; defaults to the key. |
+| `Sso:Providers:<key>:AllowEmailLinking` | No (default `false`) | Auto-link to a pre-existing **SSO-only** account (no password) when the IdP asserts `email_verified`; a password account at the same email is always refused regardless of this flag (see [Phase-7-SSO-Federated-Login.md §2](Phase-7-SSO-Federated-Login.md#2-account-linking-rules)). Shipped `false` for both Google and Microsoft. |
+| `Sso:Providers:<key>:AllowSignup` | No (default `true`) | Allow new accounts from this provider. |
+
+The committed [appsettings.json](../Publishing-Tracker/apps/api/src/PublishingTracker.Api/appsettings.json) ships `google` and `microsoft` entries with **blank** `Authority`, `ClientId` and `ClientSecret` (disabled).
+
+**Startup fails fast** (`Invalid SSO configuration: …`) when:
+- a provider is partially configured (some but not all of `Authority` / `ClientId` / `ClientSecret`),
+- an enabled provider's `Authority` is not HTTPS, or its key does not match `^[a-z0-9-]{1,32}$`,
+- a provider is enabled but `Sso:FrontendCallbackUrl` is missing, or is HTTP outside Development/Testing.
+
+### 8.2 Secrets (3-tier pattern)
+Provider credentials follow the same three tiers as the JWT key and AI provider keys:
+1. **Local (`dotnet run`):** `dotnet user-secrets --project Publishing-Tracker/apps/api/src/PublishingTracker.Api set "Sso:Providers:google:ClientSecret" "<secret>"` (likewise `Authority` and `ClientId`).
+2. **Containers:** mount files named `Sso__Providers__google__ClientId` and `Sso__Providers__google__ClientSecret` (optionally with a `.secret` or `.txt` suffix) into `/run/secrets/`. `ContainerSecretsConfiguration` maps `__` to `:`. *[docker-compose.secrets.yml](../Publishing-Tracker/apps/api/docker-compose.secrets.yml) does not yet declare these secrets; add them per deployment.*
+3. **Azure:** [keyvault.bicep](../Publishing-Tracker/infra/bicep/modules/keyvault.bicep) (Step 7.4) declares four `@secure()` params — `ssoGoogleClientId`, `ssoGoogleClientSecret`, `ssoMicrosoftClientId`, `ssoMicrosoftClientSecret` — each wired to a conditional Key Vault secret (created only when non-empty): `Sso--Providers--google--ClientId`, `Sso--Providers--google--ClientSecret`, `Sso--Providers--microsoft--ClientId`, `Sso--Providers--microsoft--ClientSecret`. [main.bicep](../Publishing-Tracker/infra/bicep/main.bicep) accepts the same four params and passes them through to the `keyVault` module. Reference the resulting secrets from App Service settings `Sso__Providers__google__ClientId` / `Sso__Providers__google__ClientSecret` (and the Microsoft equivalents) with `@Microsoft.KeyVault(SecretUri=...)` — the `--` separator in the Key Vault secret name maps to `:`/`__` the same way other secrets in this guide do.
+
+### 8.3 Identity Provider Registration
+For each provider and environment, register the redirect URI **`{ApiBaseUrl}/signin-<key>`** (for example `https://<api-host>/signin-google`). It must be the API's public HTTPS address. Behind a reverse proxy or TLS-terminating ingress, enable forwarded headers so the API builds `https://` redirect URIs.
+
+### 8.4 Database Migration
+- Migration `AddUserExternalLogins` must be applied before enabling SSO (`Database:MigrateOnStartup=true`, or apply it as part of the release).
+- **Rollback caveat:** once SSO-only users exist, `Users.PasswordHash` contains `NULL` values and the migration's `Down` (restoring `NOT NULL`) will fail. Treat it as forward-only in production.
+- **Step 7.4 adds migration `AddSsoCodeStores`** (creates `SsoLoginCodes` and `SsoLinkIntentCodes`, the tables backing the shared code store in [§8.5](#85-scaling)). It must also be applied — via the same `Database:MigrateOnStartup=true` mechanism, or as part of the release — before the shared store will function; until it is applied, the `SsoLoginCodes`/`SsoLinkIntentCodes` tables do not exist and any call into `DbSsoCodeStore`/`DbSsoLinkIntentStore` will fail. It has been generated but **not yet applied to any database**. No rollback caveat: both tables hold only short-lived (60s) redemption codes, so `Down` (dropping them) is always safe.
+
+### 8.5 Scaling
+As of Step 7.4, the one-time sign-in and account-link codes are stored in the database (`DbSsoCodeStore` / `DbSsoLinkIntentStore`, registered `Scoped` in DI), not in process memory, so **multiple API instances behind a load balancer now share the same redemption state** — no session affinity is required for `/api/auth/sso/*` on that account. (The original `InMemorySsoCodeStore` / `InMemorySsoLinkIntentStore` remain in the codebase for reference but are no longer wired by `AddInfrastructureServices`.) The short-lived `__pt_sso` handshake cookie is still encrypted with ASP.NET Core Data Protection, so multi-instance deployments still need a shared Data Protection key ring regardless of the code-store change.
+
+### 8.6 Rate Limiting
+`POST /api/auth/sso/{provider}/login` and `POST /api/auth/sso/exchange` are rate-limited via ASP.NET Core's `Microsoft.AspNetCore.RateLimiting` middleware: a fixed-window policy named `"sso"`, partitioned per client IP (`RateLimitPartition.GetFixedWindowLimiter`), permits 10 requests/minute per IP with `QueueLimit = 0`. Exceeding it returns `429 Too Many Requests`. Behind a reverse proxy, ensure forwarded headers are configured so `HttpContext.Connection.RemoteIpAddress` reflects the real client IP rather than the proxy's — otherwise all traffic through that proxy shares one rate-limit bucket.
+
+### 8.7 Runbook Checks
+```bash
+# SSO advertised providers (expect [] when disabled)
+curl -s https://<api-host>/api/auth/sso/providers
+
+# Starting sign-in should redirect (302) to the provider's authorize endpoint
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}
+" https://<api-host>/api/auth/sso/google/login
+```
+- **Rotating a provider client secret:** create the new secret at the provider, update the secret store, restart `PublishingTracker.Api`, then revoke the old secret. Existing JWTs stay valid because they are signed with `Jwt:Key`, not the provider secret.
+- **Disabling a provider quickly:** clear its `ClientSecret` *and* `ClientId` *and* `Authority` (a partial set fails startup) and restart. Users already signed in keep their JWT until it expires.

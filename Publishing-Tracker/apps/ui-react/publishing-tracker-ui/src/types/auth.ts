@@ -16,3 +16,21 @@ export interface RegisterRequest {
     firstName: string;
     lastName: string;
 }
+
+export interface SsoProvider {
+    name: string;
+    displayName: string;
+}
+
+export interface LinkedProvider {
+    id: number;
+    provider: string;
+    emailAtLink: string | null;
+    createdAt: string;
+    lastLoginAt: string;
+}
+
+export interface LinkedProvidersResponse {
+    hasPassword: boolean;
+    providers: LinkedProvider[];
+}

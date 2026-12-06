@@ -113,6 +113,36 @@ namespace PublishingTracker.Api.Tests
         }
 
         [Fact]
+        public async Task Register_CaseVariantOfExistingEmail_IsRefused()
+        {
+            var user = User.Create("Test.User@Example.com", BCrypt.Net.BCrypt.HashPassword("Password123"), "Test", "User");
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+
+            var command = new RegisterUserCommand("test.user@example.com", "Password123", "Test", "User");
+            var result = await _registerHandler.Handle(command, CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal("Email already exists.", result.ErrorMessage);
+            Assert.Equal(1, await _context.Users.CountAsync());
+        }
+
+        [Fact]
+        public async Task Login_IsCaseInsensitive()
+        {
+            var user = User.Create("Test.User@Example.com", BCrypt.Net.BCrypt.HashPassword("Password123"), "Test", "User");
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+            _mockTokenService.Setup(s => s.CreateToken(It.IsAny<User>())).Returns("test_token");
+
+            var query = new LoginUserQuery("test.user@example.com", "Password123");
+            var result = await _loginHandler.Handle(query, CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal("test.user@example.com", result.Value!.Email);
+        }
+
+        [Fact]
         public void VerifyPassword_WithCorrectPasswordAndHashType_ReturnsTrue()
         {
             // Arrange

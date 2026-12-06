@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,9 +11,10 @@ import { AuthService } from '../../../core/services/auth.service';
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css']
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   loginForm: FormGroup;
   error: string | null = null;
+  ssoProviders: any[] = [];
 
   constructor(
     private fb: FormBuilder,
@@ -24,6 +25,17 @@ export class LoginComponent {
       email: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required]
     });
+  }
+
+  ngOnInit(): void {
+    this.authService.getSsoProviders().subscribe({
+      next: (providers) => this.ssoProviders = providers ?? [],
+      error: () => this.ssoProviders = []
+    });
+  }
+
+  getSsoLoginUrl(providerName: string): string {
+    return this.authService.getSsoLoginUrl(providerName);
   }
 
   onSubmit(): void {
