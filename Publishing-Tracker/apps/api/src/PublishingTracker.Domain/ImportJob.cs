@@ -1,4 +1,5 @@
 using PublishingTracker.Domain;
+using PublishingTracker.Domain.Exceptions;
 using System;
 
 namespace PublishingTracker.Domain.Entities
@@ -7,6 +8,8 @@ namespace PublishingTracker.Domain.Entities
     {
         public int Id { get; private set; }
         public int UserId { get; private set; }
+        public int TenantId { get; private set; }
+        public Tenant? Tenant { get; private set; }
         public string FileName { get; private set; } = string.Empty;
         public string Status { get; private set; } = string.Empty;
         public DateTime StartedAt { get; private set; }
@@ -57,6 +60,22 @@ namespace PublishingTracker.Domain.Entities
             Status = "Failed";
             AppendError(errorMessage);
             CompletedAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Assigns this import job to a tenant (R-Phase 1). Set once, right after creation.</summary>
+        public void AssignTenant(Tenant tenant)
+        {
+            if (Tenant is not null || TenantId != 0)
+                throw new InvalidDomainStateException("ImportJob is already assigned to a tenant.");
+            Tenant = tenant ?? throw new ArgumentNullException(nameof(tenant));
+        }
+
+        /// <summary>Assigns this import job to an already-persisted tenant, by id.</summary>
+        public void AssignTenant(int tenantId)
+        {
+            if (Tenant is not null || TenantId != 0)
+                throw new InvalidDomainStateException("ImportJob is already assigned to a tenant.");
+            TenantId = tenantId;
         }
 
         public void IncrementProcessed() => RecordsProcessed++;

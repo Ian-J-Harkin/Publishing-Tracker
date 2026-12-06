@@ -15,6 +15,7 @@ namespace PublishingTracker.Api.Tests;
 internal sealed class FakeCurrentUserService : ICurrentUserService
 {
     public int? UserId { get; set; }
+    public int? TenantId { get; set; }
 }
 
 public sealed class LinkExternalLoginCommandTests : IDisposable

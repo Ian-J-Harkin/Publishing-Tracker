@@ -9,6 +9,8 @@ public class Book : IEntity
 {
     public int Id { get; private set; }
     public int UserId { get; private set; }
+    public int TenantId { get; private set; }
+    public Tenant? Tenant { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public string Author { get; private set; } = string.Empty;
     public string? SeriesName { get; private set; }
@@ -73,8 +75,27 @@ public class Book : IEntity
 
     public void VerifyOwnership(int userId)
     {
-        if (UserId != userId) 
+        if (UserId != userId)
             throw new InvalidDomainStateException("User does not own this book.");
+    }
+
+    /// <summary>
+    /// Assigns this book to a tenant (R-Phase 1), establishing the isolation boundary
+    /// enforced by the EF global query filter. Set once, right after construction.
+    /// </summary>
+    public void AssignTenant(Tenant tenant)
+    {
+        if (Tenant is not null || TenantId != 0)
+            throw new InvalidDomainStateException("Book is already assigned to a tenant.");
+        Tenant = tenant ?? throw new ArgumentNullException(nameof(tenant));
+    }
+
+    /// <summary>Assigns this book to an already-persisted tenant, by id.</summary>
+    public void AssignTenant(int tenantId)
+    {
+        if (Tenant is not null || TenantId != 0)
+            throw new InvalidDomainStateException("Book is already assigned to a tenant.");
+        TenantId = tenantId;
     }
 
     public Edition AddEdition(EditionFormat format, string? isbn = null, 

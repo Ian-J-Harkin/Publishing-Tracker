@@ -47,6 +47,10 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
             role
         );
 
+        // R-Phase 1: every new registration gets its own personal tenant.
+        var tenant = Tenant.Create($"{email}'s Workspace");
+        user.AssignTenant(tenant);
+        _context.Add(tenant);
         _context.Add(user);
 
         try

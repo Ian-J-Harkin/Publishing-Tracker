@@ -117,6 +117,11 @@ public sealed class FederatedLoginCommandHandler : IRequestHandler<FederatedLogi
         var lastName = identity.FamilyName?.Trim() ?? string.Empty;
 
         var user = User.CreateExternal(email, firstName, lastName, isFirstUser ? "Admin" : "User");
+
+        // R-Phase 1: every new SSO signup gets its own personal tenant, same as password registration.
+        var tenant = Tenant.Create($"{email}'s Workspace");
+        user.AssignTenant(tenant);
+        _context.Add(tenant);
         _context.Add(user);
         _context.Add(UserExternalLogin.Create(user, request.Provider, identity.Issuer, identity.Subject, email));
         await _context.SaveChangesAsync(cancellationToken);

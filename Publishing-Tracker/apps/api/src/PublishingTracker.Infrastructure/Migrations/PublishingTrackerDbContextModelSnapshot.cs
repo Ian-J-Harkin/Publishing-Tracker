@@ -57,6 +57,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<int?>("SeriesNumber")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -69,6 +72,8 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("Title");
 
@@ -175,10 +180,15 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("UserId");
 
@@ -355,6 +365,27 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.ToTable("Sales", (string)null);
                 });
 
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tenants", (string)null);
+                });
+
             modelBuilder.Entity("PublishingTracker.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -389,6 +420,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<DateTime?>("RoleChangedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -396,6 +430,8 @@ namespace PublishingTracker.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Users");
                 });
@@ -553,11 +589,19 @@ namespace PublishingTracker.Infrastructure.Migrations
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.Book", b =>
                 {
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PublishingTracker.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Tenant");
 
                     b.Navigation("User");
                 });
@@ -575,11 +619,19 @@ namespace PublishingTracker.Infrastructure.Migrations
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.ImportJob", b =>
                 {
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("PublishingTracker.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Tenant");
 
                     b.Navigation("User");
                 });
@@ -627,6 +679,17 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Navigation("Edition");
 
                     b.Navigation("Platform");
+                });
+
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.User", b =>
+                {
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.UserExternalLogin", b =>

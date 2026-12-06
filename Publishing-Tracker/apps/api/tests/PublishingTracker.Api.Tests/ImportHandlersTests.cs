@@ -67,16 +67,20 @@ public class ImportHandlersTests : IDisposable
     [Fact]
     public async Task CreateImportJobCommand_CreatesQueuedJob_AndEnqueuesWork()
     {
+        var owner = User.Create("import-owner@example.test", "hash", "Import", "Owner", "User");
+        _context.Users.Add(owner);
+        await _context.SaveChangesAsync();
+
         var fileName = $"{Guid.NewGuid():N}.csv";
         var tempPath = Path.Combine(Path.GetTempPath(), fileName);
         await File.WriteAllTextAsync(tempPath, "Book Title,Platform\nBook,Platform");
 
-        var handler = new CreateImportJobCommandHandler(_context, _queue.Object);
+        var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries);
         var mapping = new ColumnMappingDto { BookTitle = "Book Title", Platform = "Platform" };
 
         _queue
             .Setup(q => q.EnqueueAsync(It.Is<ImportRequest>(r =>
-                    r.UserId == 42 &&
+                    r.UserId == owner.Id &&
                     r.FileName == fileName &&
                     r.FilePath == tempPath &&
                     r.Mapping.BookTitle == "Book Title"),
@@ -85,7 +89,7 @@ public class ImportHandlersTests : IDisposable
 
         try
         {
-            var result = await handler.Handle(new CreateImportJobCommand(42, fileName, tempPath, mapping), CancellationToken.None);
+            var result = await handler.Handle(new CreateImportJobCommand(owner.Id, fileName, tempPath, mapping), CancellationToken.None);
 
             Assert.True(result.IsSuccess);
             Assert.NotNull(result.Value);
@@ -159,7 +163,7 @@ public class ImportHandlersTests : IDisposable
             var externalFile = Path.Combine(externalDir.FullName, "appsettings.json");
             await File.WriteAllTextAsync(externalFile, "{\"secret\":true}");
 
-            var handler = new CreateImportJobCommandHandler(_context, _queue.Object);
+            var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries);
             var mapping = new ColumnMappingDto { BookTitle = "Title" };
             var result = await handler.Handle(
                 new CreateImportJobCommand(42, "appsettings.json", externalFile, mapping),

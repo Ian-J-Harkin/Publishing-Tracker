@@ -17,6 +17,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
 {
     private readonly ICurrentUserService? _currentUserService;
     private int? CurrentUserId => _currentUserService?.UserId;
+    private int? CurrentTenantId => _currentUserService?.TenantId;
 
     public PublishingTrackerDbContext(DbContextOptions<PublishingTrackerDbContext> options) : base(options)
     {
@@ -27,6 +28,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         _currentUserService = currentUserService;
     }
 
+    public DbSet<Tenant> Tenants { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<UserExternalLogin> UserExternalLogins { get; set; }
     public DbSet<Book> Books { get; set; }
@@ -42,6 +44,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     public DbSet<SsoLoginCodeRecord> SsoLoginCodes { get; set; }
     public DbSet<SsoLinkIntentCodeRecord> SsoLinkIntentCodes { get; set; }
 
+    IQueryable<Tenant> IApplicationDbContext.Tenants => Tenants;
     IQueryable<User> IApplicationDbContext.Users => Users;
     IQueryable<UserExternalLogin> IApplicationDbContext.UserExternalLogins => UserExternalLogins;
     IQueryable<Book> IApplicationDbContext.Books => Books;
@@ -58,8 +61,10 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.ApplyConfiguration(new TenantConfiguration());
         modelBuilder.ApplyConfiguration(new BookConfiguration());
         modelBuilder.ApplyConfiguration(new EditionConfiguration());
+        modelBuilder.ApplyConfiguration(new ImportJobConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformEditionMetadataConfiguration());
         modelBuilder.ApplyConfiguration(new RagDocumentChunkConfiguration());
         modelBuilder.ApplyConfiguration(new UserConfiguration());
@@ -134,23 +139,26 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         });
 
         // ── Global Query Filters (Multi-Tenancy) ─────────────────────
-        // These filters enforce tenant isolation at the database level.
-        // When CurrentUserId is null (e.g. background services),
-        // the filter is bypassed so those processes can access all data.
+        // These filters enforce tenant isolation at the database level (R-Phase 1: rescoped
+        // from UserId to TenantId - see docs/R-Phase-1-Tenancy-Foundation.md). Today every
+        // tenant has exactly one user, so this is not a behavior change for any existing
+        // caller, but it is now the isolation boundary multiple users can share in future.
+        // When CurrentTenantId is null (e.g. background services), the filter is bypassed
+        // so those processes can access all data.
         modelBuilder.Entity<Book>().HasQueryFilter(b =>
-            CurrentUserId == null || b.UserId == CurrentUserId);
+            CurrentTenantId == null || b.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<Edition>().HasQueryFilter(e =>
-            CurrentUserId == null || e.Book.UserId == CurrentUserId);
+            CurrentTenantId == null || e.Book.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<PlatformEditionMetadata>().HasQueryFilter(pm =>
-            CurrentUserId == null || pm.Edition.Book.UserId == CurrentUserId);
+            CurrentTenantId == null || pm.Edition.Book.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<ImportJob>().HasQueryFilter(j =>
-            CurrentUserId == null || j.UserId == CurrentUserId);
+            CurrentTenantId == null || j.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<Sale>().HasQueryFilter(s =>
-            CurrentUserId == null || s.Book.UserId == CurrentUserId);
+            CurrentTenantId == null || s.Book.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<RagDocumentChunk>().HasQueryFilter(c =>
             CurrentUserId == null || c.OwnerUserId == null || c.OwnerUserId == CurrentUserId);

@@ -66,6 +66,7 @@ public class ImportCsvCommandHandler : IRequestHandler<ImportCsvCommand, Result<
                     if (book == null)
                     {
                         book = new Book(request.UserId, record.BookTitle, "Unknown Author");
+                        book.AssignTenant(job.TenantId);
                         _db.Add(book);
                         await _db.SaveChangesAsync(cancellationToken); 
                         userBooks.Add(book);

@@ -14,11 +14,13 @@ public class CreateImportJobCommandHandler : IRequestHandler<CreateImportJobComm
 {
     private readonly IApplicationDbContext _db;
     private readonly IImportQueue _importQueue;
+    private readonly IQueryExecutor _queries;
 
-    public CreateImportJobCommandHandler(IApplicationDbContext db, IImportQueue importQueue)
+    public CreateImportJobCommandHandler(IApplicationDbContext db, IImportQueue importQueue, IQueryExecutor queries)
     {
         _db = db;
         _importQueue = importQueue;
+        _queries = queries;
     }
 
     public async Task<Result<ImportJobDto>> Handle(CreateImportJobCommand request, CancellationToken cancellationToken)
@@ -55,7 +57,12 @@ public class CreateImportJobCommandHandler : IRequestHandler<CreateImportJobComm
         if (!File.Exists(resolvedPath))
             return Result<ImportJobDto>.Failure("Uploaded file not found. Please upload again.");
 
+        var owner = await _queries.FirstOrDefaultAsync(_db.Users.Where(u => u.Id == request.UserId), cancellationToken);
+        if (owner is null)
+            return Result<ImportJobDto>.Failure("Unauthorized");
+
         var job = ImportJob.Create(request.UserId, safeFileName);
+        job.AssignTenant(owner.TenantId);
         _db.Add(job);
         await _db.SaveChangesAsync(cancellationToken);
 
