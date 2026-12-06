@@ -16,7 +16,10 @@ namespace PublishingTracker.Infrastructure.Persistence.Repositories
         // implement the GetByEmailAsync method to retrieve a user by email.    
         public async Task<User?> GetByEmailAsync(string email, CancellationToken ct)
         {
-            return await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+            var normalizedEmail = PublishingTracker.Domain.EmailNormalizer.Normalize(email);
+            return normalizedEmail is null
+                ? null
+                : await _db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, ct);
         }
 
         public async Task<User?> GetByIdAsync(int id, CancellationToken ct)

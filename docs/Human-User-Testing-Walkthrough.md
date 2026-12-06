@@ -380,10 +380,18 @@ try {
 
 **B5 — Email collision with an existing password account**
 1. Register a password account (`/register`) using the email of a **second** Google account.
-2. *Linking disabled:* set `Sso:Providers:google:AllowEmailLinking` to `false` (`dotnet user-secrets ... set "Sso:Providers:google:AllowEmailLinking" "false"`), restart the API, and sign in with that Google account.
-   - [ ] Callback page shows *"An account with this email already exists. Sign in with your password instead."*; no `UserExternalLogins` row is created.
-3. *Linking enabled (shipped default for Google):* remove that override (`dotnet user-secrets ... remove "Sso:Providers:google:AllowEmailLinking"`), restart, and sign in again.
-   - [ ] Sign-in succeeds as the **existing** user (same `Users.Id`); one `UserExternalLogins` row now points at it; the password login for that account still works.
+2. *Linking disabled (shipped default for every provider):* sign in with that Google account as-is, no config change needed.
+   - [ ] Callback page shows *"An account with this email already exists. Sign in with your password instead."*; no `UserExternalLogins` row is created; the `Users` row count for that email is still 1.
+3. *Linking enabled but the existing account has a password (the pre-hijack case — must still be refused):* set `Sso:Providers:google:AllowEmailLinking` to `true` (`dotnet user-secrets --project Publishing-Tracker/apps/api/src/PublishingTracker.Api set "Sso:Providers:google:AllowEmailLinking" "true"`), restart the API, and sign in with the same Google account again.
+   - [ ] Still refused with the same message as step 2, even though linking is now enabled; no `UserExternalLogins` row is created. This is the account-pre-hijack fix: a password account's email is never auto-linked, regardless of `AllowEmailLinking`.
+4. *Linking enabled, target account is SSO-only (the one case the flag is actually for):* unlink/remove the password account's password via the Profile page or sign up a fresh Google-only account, sign out, then sign in with a **different** Google account that shares its email (e.g. by creating a Google test account at the same address pattern, or using an existing SSO-only user's email at a second provider). With `AllowEmailLinking: true` from step 3 still set:
+   - [ ] Sign-in succeeds as the **existing** SSO-only user (same `Users.Id`); a new `UserExternalLogins` row now points at it.
+   - Remove the `AllowEmailLinking` override afterward (`dotnet user-secrets ... remove "Sso:Providers:google:AllowEmailLinking"`) to restore the shipped default.
+
+**B5a — Case-insensitive duplicate registration is refused**
+1. Register a password account with email `Test.User@Example.com`.
+2. Attempt to register a second account with `test.user@example.com` (same address, different case).
+   - [ ] `400` / `"Email already exists."`, not a second `Users` row.
 
 **B6 — Role-change re-login still enforced for SSO users**
 As an Admin, promote or demote the SSO user from B1 (`/admin/users`), then make any API call as that SSO user.
