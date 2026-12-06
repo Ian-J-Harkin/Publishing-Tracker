@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>INTERNAL — Royalty Ledger &amp; Reconciliation — Niamh Cassidy — P-2026-H1</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#ccc; --accent:#1e4a8a; --sample:#b45309; --internal:#5b2c6f; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Courier New', Consolas, monospace; color: var(--ink); max-width: 880px; margin: 0 auto; padding: 24px 32px 64px; line-height: 1.5; font-size: 0.85rem; }
+  .sample-banner { background: #fff3cd; border: 2px solid var(--sample); color: #7a4a00; padding: 8px 14px; font-weight: bold; text-align: center; margin-bottom: 10px; }
+  .internal-banner { background: #f3e8fc; border: 2px solid var(--internal); color: var(--internal); padding: 8px 14px; font-weight: bold; text-align: center; margin-bottom: 24px; }
+  header.doc-header { border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
+  header.doc-header h1 { font-size: 1.1rem; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: 0.8rem; }
+  section { margin-bottom: 22px; }
+  h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 10px; color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 8px; }
+  th, td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { font-size: 0.68rem; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tfoot td { border-top: 2px solid var(--ink); border-bottom: none; font-weight: bold; }
+  .id { color: var(--accent); }
+  .trace { background: #f7f7fb; border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.78rem; }
+  .trace h3 { margin: 0 0 6px; font-size: 0.82rem; }
+  .step { display: grid; grid-template-columns: 200px 1fr; gap: 4px; padding: 1px 0; }
+  .step .k { color: var(--muted); }
+  .formula { background: #fff; border: 1px solid #ddd; padding: 5px 8px; margin-top: 4px; border-radius: 3px; }
+  .footnote { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+  .fx-actual { color: #1a7a3a; }
+  .fx-provisional { color: #b45309; }
+</style>
+</head>
+<body>
+
+<div class="sample-banner">⚠ SAMPLE — FICTIONAL DATA FOR DESIGN REVIEW ONLY</div>
+<div class="internal-banner">🔒 INTERNAL — PUBLISHER LEDGER &amp; RECONCILIATION VIEW — NOT FOR RIGHTS-HOLDER DISTRIBUTION</div>
+
+<header class="doc-header">
+  <h1>Royalty Ledger — Dalenii Digital (TEN-001)</h1>
+  <div class="meta">
+    RightsHolder: Niamh Cassidy (RH-001) · Period: P-2026-H1 (2026-01-01 to 2026-06-30) · Status: Closed 2026-07-03<br>
+    Base currency: EUR · This view backs <code>statement-payee.html</code> — every figure there traces to a row here.
+  </div>
+</header>
+
+<section>
+  <h2>Statement Lines (LedgerEntry, one row per RightsHolder-or-Publisher × Book × Format × Channel)</h2>
+  <table>
+    <thead><tr><th>LE id</th><th>Line</th><th>Book</th><th>Fmt</th><th>Chan</th><th>RightsHolder</th><th class="num">Rate</th><th class="num">Split</th><th class="num">Unrounded</th><th class="num">Amount</th><th>EntryType</th></tr></thead>
+    <tbody>
+      <tr><td class="id">LE-001</td><td class="id">SL-1</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td>RH-001</td><td class="num">25%</td><td class="num">—</td><td class="num">278.1034</td><td class="num">278.10</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-002</td><td class="id">SL-1</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">834.31</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-003</td><td class="id">SL-2</td><td>BK-001</td><td>Ebook</td><td>D2D</td><td>RH-001</td><td class="num">25%</td><td class="num">—</td><td class="num">37.50</td><td class="num">37.50</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-004</td><td class="id">SL-2</td><td>BK-001</td><td>Ebook</td><td>D2D</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">112.50</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-005</td><td class="id">SL-3</td><td>BK-001</td><td>Paperback</td><td>KDP</td><td>RH-001</td><td class="num">10%</td><td class="num">—</td><td class="num">19.3515</td><td class="num">19.35</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-006</td><td class="id">SL-3</td><td>BK-001</td><td>Paperback</td><td>KDP</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">174.17</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-007</td><td class="id">SL-4</td><td>BK-002</td><td>Ebook</td><td>KDP</td><td>RH-001</td><td class="num">25%</td><td class="num">—</td><td class="num">323.295</td><td class="num">323.30</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-008</td><td class="id">SL-4</td><td>BK-002</td><td>Ebook</td><td>KDP</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">969.88</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-009</td><td class="id">SL-5</td><td>BK-002</td><td>Ebook</td><td>D2D</td><td>RH-001</td><td class="num">25%</td><td class="num">—</td><td class="num">23.75</td><td class="num">23.75</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-010</td><td class="id">SL-5</td><td>BK-002</td><td>Ebook</td><td>D2D</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">71.25</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-011</td><td class="id">SL-6</td><td>BK-003</td><td>Ebook</td><td>KDP</td><td>RH-001</td><td class="num">25%</td><td class="num">60%</td><td class="num">77.5908</td><td class="num">77.59</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-012</td><td class="id">SL-6</td><td>BK-003</td><td>Ebook</td><td>KDP</td><td>RH-002 (Sean Brennan)</td><td class="num">25%</td><td class="num">40%</td><td class="num">51.7272</td><td class="num">51.73</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-013</td><td class="id">SL-6</td><td>BK-003</td><td>Ebook</td><td>KDP</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">387.95</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-014</td><td class="id">SL-7</td><td>BK-003</td><td>Paperback</td><td>D2D</td><td>RH-001</td><td class="num">10%</td><td class="num">60%</td><td class="num">10.80</td><td class="num">10.80</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-015</td><td class="id">SL-7</td><td>BK-003</td><td>Paperback</td><td>D2D</td><td>RH-002 (Sean Brennan)</td><td class="num">10%</td><td class="num">40%</td><td class="num">7.20</td><td class="num">7.20</td><td>Allocation</td></tr>
+      <tr><td class="id">LE-016</td><td class="id">SL-7</td><td>BK-003</td><td>Paperback</td><td>D2D</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">162.00</td><td>PublisherShare</td></tr>
+      <tr><td class="id">LE-017</td><td class="id">ADJ-001</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td>RH-001</td><td class="num">25%</td><td class="num">—</td><td class="num">10.391625</td><td class="num">10.39</td><td>Adjustment</td></tr>
+      <tr><td class="id">LE-018</td><td class="id">ADJ-001</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td><em>publisher</em></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">31.18</td><td>Adjustment</td></tr>
+    </tbody>
+  </table>
+  <div class="footnote">RH-001 (Niamh) rows + the matching PublisherShare row reconcile to the statement line's rounded net receipts exactly (ADR 0007 revised) — see traces below for the worked check.</div>
+</section>
+
+<section>
+  <h2>Revenue Events (raw sales lines feeding the entries above)</h2>
+  <table>
+    <thead><tr><th>RE id</th><th>Statement Line</th><th>Book</th><th>Fmt</th><th>Channel</th><th>Territory</th><th class="num">Units Sold</th><th class="num">Returned</th><th>Currency</th><th class="num">Net Receipts</th><th class="num">FX Rate</th><th>FX Source</th></tr></thead>
+    <tbody>
+      <tr><td class="id">RE-001</td><td class="id">SL-1</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td>US</td><td class="num">342</td><td class="num">0</td><td>USD</td><td class="num">896.00</td><td class="num">0.9237</td><td class="fx-actual">ActualBankReceipt</td></tr>
+      <tr><td class="id">RE-002</td><td class="id">SL-1</td><td>BK-001</td><td>Ebook</td><td>KDP</td><td>UK</td><td class="num">110</td><td class="num">0</td><td>GBP</td><td class="num">248.00</td><td class="num">1.1483</td><td class="fx-actual">ActualBankReceipt</td></tr>
+      <tr><td class="id">RE-003</td><td class="id">SL-3</td><td>BK-001</td><td>Paperback</td><td>KDP</td><td>US</td><td class="num">43</td><td class="num">3</td><td>USD</td><td class="num">210.00</td><td class="num">0.9215</td><td class="fx-provisional">ECBProvisional</td></tr>
+      <tr><td class="id">RE-004</td><td class="id">SL-2</td><td>BK-001</td><td>Ebook</td><td>D2D</td><td>multi</td><td class="num">85</td><td class="num">0</td><td>EUR</td><td class="num">150.00</td><td class="num">—</td><td>N/A</td></tr>
+      <tr><td class="id">RE-005</td><td class="id">SL-4</td><td>BK-002</td><td>Ebook</td><td>KDP</td><td>US</td><td class="num">500</td><td class="num">0</td><td>USD</td><td class="num">1400.00</td><td class="num">0.9237</td><td class="fx-actual">ActualBankReceipt</td></tr>
+      <tr><td class="id">RE-006</td><td class="id">SL-5</td><td>BK-002</td><td>Ebook</td><td>D2D</td><td>multi</td><td class="num">60</td><td class="num">0</td><td>EUR</td><td class="num">95.00</td><td class="num">—</td><td>N/A</td></tr>
+      <tr><td class="id">RE-007</td><td class="id">SL-6</td><td>BK-003</td><td>Ebook</td><td>KDP</td><td>US</td><td class="num">200</td><td class="num">0</td><td>USD</td><td class="num">560.00</td><td class="num">0.9237</td><td class="fx-actual">ActualBankReceipt</td></tr>
+      <tr><td class="id">RE-008</td><td class="id">SL-7</td><td>BK-003</td><td>Paperback</td><td>D2D</td><td>multi</td><td class="num">30</td><td class="num">0</td><td>EUR</td><td class="num">180.00</td><td class="num">—</td><td>N/A</td></tr>
+    </tbody>
+  </table>
+  <div class="footnote">RE-003 is <span class="fx-provisional">ECBProvisional</span> — payment not yet received from KDP as of statement generation. Will be trued up via an adjusting entry once the actual bank receipt lands (same mechanism as ADJ-001 below, which trues up an H2-2025 provisional line).</div>
+</section>
+
+<section>
+  <h2>Calculation Trace Appendix (full detail, ADR 0007)</h2>
+
+  <div class="trace">
+    <h3>SL-1 — BK-001 / Ebook / KDP (combines RE-001 + RE-002)</h3>
+    <div class="step"><span class="k">Contributing RevenueEvents</span><span>RE-001 ($896.00 @ 0.9237, ActualBankReceipt) + RE-002 (£248.00 @ 1.1483, ActualBankReceipt)</span></div>
+    <div class="step"><span class="k">FX conversion (unrounded)</span><span>896.00 × 0.9237 = 827.6352<br>248.00 × 1.1483 = 284.7784</span></div>
+    <div class="step"><span class="k">Combined net receipts (unrounded)</span><span><strong>1112.4136</strong> — summed before rounding, per ADR 0007</span></div>
+    <div class="step"><span class="k">Rate rule</span><span>AGV-NC-2025-01, Ebook: 25% of net receipts</span></div>
+    <div class="step"><span class="k">LE-001 (RH-001, rounded once)</span><span>1112.4136 × 0.25 = 278.1034 → <strong>278.10</strong></span></div>
+    <div class="step"><span class="k">LE-002 (publisher, residual)</span><span>round(1112.4136) − 278.10 = 1112.41 − 278.10 = <strong>834.31</strong></span></div>
+    <div class="formula">Check: 278.10 + 834.31 = 1112.41 = round(1112.4136) ✓</div>
+    <div class="footnote">Contrast: rounding RE-001 and RE-002 separately (pre-Addendum-1 policy) would give 206.91 + 71.20 = 278.11 — one cent more. This is the worked example behind the ADR 0007 revision.</div>
+  </div>
+
+  <div class="trace">
+    <h3>SL-6 — BK-003 / Ebook / KDP (RE-007, co-author split)</h3>
+    <div class="step"><span class="k">Contributing RevenueEvent</span><span>RE-007 ($560.00 @ 0.9237, ActualBankReceipt)</span></div>
+    <div class="step"><span class="k">FX conversion (unrounded)</span><span>560.00 × 0.9237 = <strong>517.272</strong></span></div>
+    <div class="step"><span class="k">Rate rule</span><span>AGV-ECHOES-2025-01, Ebook: 25% of net receipts, Split RH-001 60% / RH-002 40%</span></div>
+    <div class="step"><span class="k">LE-011 (RH-001, 60%, rounded once)</span><span>517.272 × 0.25 × 0.60 = 77.5908 → <strong>77.59</strong></span></div>
+    <div class="step"><span class="k">LE-012 (RH-002, 40%, rounded once)</span><span>517.272 × 0.25 × 0.40 = 51.7272 → <strong>51.73</strong></span></div>
+    <div class="step"><span class="k">LE-013 (publisher, residual)</span><span>round(517.272) − 77.59 − 51.73 = 517.27 − 77.59 − 51.73 = <strong>387.95</strong></span></div>
+    <div class="formula">Check: 77.59 + 51.73 + 387.95 = 517.27 = round(517.272) ✓</div>
+  </div>
+
+  <div class="footnote">Publisher-residual-floor rule (ADR 0007): not triggered by any line in this fixture — the highest combined rate used here is 25%, nowhere near the 100% threshold where the residual could go negative. A dedicated fixture exercising that edge case is recommended for Phase 2's golden-file suite, not built here.</div>
+</section>
+
+<section>
+  <h2>Adjustment Detail</h2>
+  <table>
+    <tbody>
+      <tr><th>Adjustment</th><td class="id">ADJ-001</td></tr>
+      <tr><th>Adjusts</th><td class="id">LE-2025H2-0003</td> <span class="footnote">(statement line SL-2025H2-1, closed period P-2025-H2 — never edited)</span></tr>
+      <tr><th>Reason</th><td>H2-2025 BK-001/Ebook/KDP/US was recorded at close using <span class="fx-provisional">ECBProvisional</span> (payment not yet received). Actual bank receipt confirmed 2026-04-20 implies a $45.00 equivalent difference.</td></tr>
+      <tr><th>Posted in</th><td class="id">P-2026-H1</td></tr>
+      <tr><th>Unrounded</th><td class="num">45.00 × 0.9237 = 41.5665</td></tr>
+      <tr><th>LE-017 (RH-001)</th><td class="num">41.5665 × 0.25 = 10.391625 → 10.39</td></tr>
+      <tr><th>LE-018 (publisher, residual)</th><td class="num">round(41.5665) − 10.39 = 41.57 − 10.39 = 31.18</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Cross-Period Balances (ADR 0001 revised)</h2>
+  <table>
+    <tbody>
+      <tr><th>RightsHolderPeriodBalance — opening (= P-2025-H2 closing)</th><td class="num">18.40</td></tr>
+      <tr><th>RightsHolderPeriodBalance — closing (this period)</th><td class="num">0.00</td></tr>
+      <tr><th>ADV-001 outstanding before period</th><td class="num">500.00</td></tr>
+      <tr><th>ADV-001 recouped this period</th><td class="num">347.05</td></tr>
+      <tr><th>ADV-001 outstanding after period (carries to P-2026-H2)</th><td class="num">152.95</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer class="footnote" style="margin-top:32px; border-top:1px solid var(--line); padding-top:10px;">
+  Hand-computed from docs/mockups/statement/fixture.json for Phase 0a design review. Not a live system. Internal use only — the payee-facing equivalent is statement-payee.html.
+</footer>
+
+</body>
+</html>
