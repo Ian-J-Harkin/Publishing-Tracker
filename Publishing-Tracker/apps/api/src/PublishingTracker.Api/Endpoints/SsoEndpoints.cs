@@ -52,7 +52,7 @@ public static class SsoEndpoints
             }
 
             return Results.Challenge(properties, [SsoAuthenticationExtensions.SchemeFor(key)]);
-        });
+        }).RequireRateLimiting("sso");
 
         app.MapGet("/api/auth/sso/{provider}/complete", async (
             string provider,
@@ -142,7 +142,8 @@ public static class SsoEndpoints
         app.MapPost("/api/auth/sso/exchange", (SsoExchangeRequest request, ISsoCodeStore codeStore) =>
             codeStore.TryRedeem(request.Code ?? string.Empty, out var response) && response is not null
                 ? Results.Ok(response)
-                : ApiResults.BadRequest("Invalid or expired sign-in code."));
+                : ApiResults.BadRequest("Invalid or expired sign-in code."))
+            .RequireRateLimiting("sso");
 
         var linksGroup = app.MapGroup("/api/auth/sso/links").RequireAuthorization();
 

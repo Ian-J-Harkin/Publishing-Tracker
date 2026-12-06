@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PublishingTracker.Api.Endpoints;
 using PublishingTracker.Api.Sso;
@@ -40,7 +41,7 @@ public sealed class FederatedLoginCommandTests : IDisposable
 
         var tokens = new Mock<ITokenService>();
         tokens.Setup(t => t.CreateToken(It.IsAny<User>())).Returns<User>(u => $"jwt-for-{u.Email}");
-        _handler = new FederatedLoginCommandHandler(_context, new QueryExecutor(), tokens.Object);
+        _handler = new FederatedLoginCommandHandler(_context, new QueryExecutor(), tokens.Object, NullLogger<FederatedLoginCommandHandler>.Instance);
     }
 
     public void Dispose()

@@ -1,8 +1,8 @@
 # Phase 7 — SSO via Federated Login (Option A)
 
 > [!NOTE]
-> **Status: Steps 7.1–7.2 implemented and tested; not yet verified against a live IdP.**
-> On `feature/phase7-sso-federated-login`: 36 new SSO tests in `PublishingTracker.Api.Tests` (`Phase7SsoTests.cs`; suite 100/100), `PublishingTracker.Agent.Tests` unchanged (83/83), 5 React Jest tests (`src/pages/__tests__/Sso.test.tsx`). Migration `AddUserExternalLogins` generated and not yet applied to any shared database. The real Google/Microsoft round trip (§8 Manual) is still pending: no provider credentials are configured yet. **Step 7.3 (Profile page account linking) is the next to-do**; Steps 7.4–7.5 are not started.
+> **Status: Steps 7.1–7.5 implemented and tested; not yet verified against a live IdP.**
+> On `feature/phase7-sso-federated-login`: 67 SSO tests in `PublishingTracker.Api.Tests` (`Phase7SsoTests.cs`, `Phase7Point3ProfileLinkingTests.cs`, `Phase7Point4ProductionHardeningTests.cs`; suite 131/131), `PublishingTracker.Agent.Tests` unchanged (83/83), 5 React Jest tests (`src/pages/__tests__/Sso.test.tsx`), 16 new Angular Karma/Jasmine tests (`login.component.spec.ts`, `auth.service.spec.ts`, `sso-callback.component.spec.ts`; suite 68/68). Migrations `AddUserExternalLogins` and `AddSsoCodeStores` generated and not yet applied to any shared database. The real Google/Microsoft round trip (§8 Manual) is still pending: no provider credentials are configured yet.
 
 Companion phase specification to [MCP-Agent-Project-Plan.md](../MCP-Agent-Project-Plan.md), [Phase-0-Baseline-and-Contracts.md](Phase-0-Baseline-and-Contracts.md) and [Phase-6-Deployment-and-Operational-Readiness.md](Phase-6-Deployment-and-Operational-Readiness.md).
 
@@ -107,12 +107,16 @@ Unique index on `(Issuer, Subject)`; index on `UserId`. EF migration: `AddUserEx
 | Method & path | Auth | Purpose |
 |---|---|---|
 | `GET /api/auth/sso/providers` | anonymous | `[{ name, displayName }]` of enabled providers (drives the UI buttons) |
-| `GET /api/auth/sso/{provider}/login` | anonymous | OIDC challenge; `404` for unknown provider |
+| `GET /api/auth/sso/{provider}/login?linkCode=` | anonymous, rate-limited | OIDC challenge; `404` for unknown provider. `linkCode` (Step 7.3) redeems a link-intent code and carries the resolved user id through the OIDC round trip instead of finding-or-creating a user |
 | `GET /signin-{provider}` | handler-owned | OIDC redirect URI (`CallbackPath`) — register this with the IdP |
-| `GET /api/auth/sso/{provider}/complete` | `sso-external` cookie | find-or-create user, mint one-time code, redirect to UI |
-| `POST /api/auth/sso/exchange` | anonymous | `{ code }` → `AuthResponse` (same DTO as `/api/auth/login`); `400` if invalid/expired/used |
+| `GET /api/auth/sso/{provider}/complete` | `sso-external` cookie | login flow: find-or-create user, mint one-time code, redirect to UI. Link flow: link to the already-signed-in user, redirect to the profile page |
+| `POST /api/auth/sso/exchange` | anonymous, rate-limited | `{ code }` → `AuthResponse` (same DTO as `/api/auth/login`); `400` if invalid/expired/used |
+| `POST /api/auth/sso/link-intent` | JWT | mints a short-lived code identifying the signed-in user (Step 7.3), to carry across the full-page redirect without putting the JWT in a URL |
+| `GET /api/auth/sso/links` | JWT | linked providers for the signed-in user, plus whether they also have a password |
+| `DELETE /api/auth/sso/links/{id}` | JWT | unlinks a provider; refused if it would leave the account with no sign-in method |
+| `PUT /api/users/me/password/set` | JWT | sets a password for an SSO-only user (no old-password check, unlike `/api/users/me/password`) |
 
-Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` with one of `sso_failed`, `email_in_use`, `email_missing`, `signup_disabled`. Details are logged server-side only.
+Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` (login flow) or `{FrontendProfileUrl}?linkError={code}` (link flow), with one of `sso_failed`, `email_in_use`, `email_missing`, `signup_disabled`, `linked_elsewhere`. A successful link redirects to `{FrontendProfileUrl}?linked={provider}`. Details are logged server-side only. `/login` and `/exchange` are rate-limited to 10 requests/minute per client IP (Step 7.4); exceeding it returns `429`.
 
 ### OIDC handler settings (per provider)
 - Authorization-code flow with PKCE (`ResponseType = code`, `UsePkce = true`).
@@ -122,7 +126,9 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` with one
 - `SignInScheme = "sso-external"`: a short-lived (5 min), `HttpOnly`, `SameSite=Lax` cookie used only to carry the authenticated external principal from `/signin-{provider}` to `/complete`. It is deleted in `/complete`.
 
 ### One-time code store
-`ISsoCodeStore` (Application interface) with `InMemorySsoCodeStore` (Infrastructure): 32 random bytes, base64url, 60 s TTL, redeemed via atomic `TryRemove`. **Single-instance only** — scaling the API horizontally requires swapping in a shared store (Redis / Postgres row with `DELETE … RETURNING`) behind the same interface (Step 7.4).
+`ISsoCodeStore` / `ISsoLinkIntentStore` (Application interfaces), 32 random bytes, base64url, 60 s TTL, redeemed atomically. Two implementations exist behind each interface:
+- `DbSsoCodeStore` / `DbSsoLinkIntentStore` (Infrastructure, **the registered default since Step 7.4**) — backed by the `SsoLoginCodes` / `SsoLinkIntentCodes` tables (migration `AddSsoCodeStores`), safe across multiple API instances. On PostgreSQL, redemption is a single atomic `DELETE … RETURNING`; other providers (the EF in-memory provider used in tests) fall back to a non-atomic read-then-remove.
+- `InMemorySsoCodeStore` / `InMemorySsoLinkIntentStore` — the original process-local, single-instance-only stores, kept for reference but no longer wired up by DI.
 
 ---
 
@@ -131,6 +137,7 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` with one
 ```jsonc
 "Sso": {
   "FrontendCallbackUrl": "http://localhost:5173/auth/sso/callback",
+  "FrontendProfileUrl": "http://localhost:5173/profile",  // optional; defaults to /profile on FrontendCallbackUrl's origin
   "Providers": {
     "google": {
       "DisplayName": "Google",
@@ -166,7 +173,14 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` with one
 - `LoginPage` fetches `/api/auth/sso/providers` and renders a "Continue with {displayName}" button per provider (full-page navigation to `{VITE_API_BASE_URL}/api/auth/sso/{name}/login`). No buttons render if the list is empty or the call fails.
 - New public route `/auth/sso/callback` (`SsoCallbackPage`): reads `code` or `error`, `POST`s the code to `/api/auth/sso/exchange`, then calls `AuthContext.login(token)` and navigates to `/dashboard`. The code is removed from the address bar (`history.replaceState`) before the exchange.
 - Token storage, the axios interceptor and admin detection are unchanged.
-- Angular UI parity is Step 7.5.
+- `ProfilePage` (Step 7.3): lists linked providers with link/unlink buttons, a "Set a Password" form shown instead of change-password until an SSO-only user has one, and handles the `?linked=`/`?linkError=` return from the provider.
+
+## 6a. Frontend (Angular) — Step 7.5 parity
+
+- `AuthService` gains `getSsoProviders()`, `getSsoLoginUrl(providerName)` and `exchangeSsoCode(code)`, mirroring the React `AuthAxiosAdapter`.
+- `LoginComponent` fetches providers on init and renders a "Continue with {displayName}" link per provider (full-page navigation; `[href]` binding, no XHR).
+- New `SsoCallbackComponent` at route `auth/sso/callback`: reads `code`/`error` from the query string via `ActivatedRoute`, exchanges the code, and navigates to `/dashboard` with `replaceUrl: true` on success.
+- Angular has no profile page at all (a pre-existing gap, not introduced by this phase and out of scope here) — the account-linking UI (Step 7.3) stays React-only; only the sign-in flow (provider buttons + callback) was mirrored to Angular.
 
 ---
 
@@ -176,9 +190,9 @@ Failures on `complete` redirect to `{FrontendCallbackUrl}?error={code}` with one
 |---|---|---|
 | **7.1** | Backend: `User` nullable hash + `CreateExternal`, `UserExternalLogin` entity/config/migration, `FederatedLoginCommand`, `ISsoCodeStore`, `SsoOptions` + validated provider registration, SSO endpoints, null-hash guards in login/change-password, tests | Done (pending live IdP check) |
 | **7.2** | React: provider buttons, `/auth/sso/callback` page, tests | Done (pending live IdP check) |
-| 7.3 | Profile page: list linked providers, link a provider to a signed-in account, unlink (blocked if it would leave no sign-in method), "set password" for SSO-only users | **To do (next)** |
-| 7.4 | Production hardening: shared code store for multi-instance, rate limiting on `/exchange` and `/login`, Bicep/Key Vault entries for provider secrets, structured audit log of link/sign-up events | Not started |
-| 7.5 | Angular UI parity; update [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md) and [Deployment-and-Operations-Guide.md](Deployment-and-Operations-Guide.md) | Not started |
+| **7.3** | Profile page: list linked providers (`GetLinkedProvidersQuery`), link a provider to a signed-in account (`ISsoLinkIntentStore` + `LinkExternalLoginCommand`), unlink (`UnlinkExternalLoginCommand`, blocked if it would leave no sign-in method), "set password" for SSO-only users (`SetPasswordCommand`) | Done (pending live IdP check) |
+| **7.4** | Production hardening: shared, database-backed code store for multi-instance (`DbSsoCodeStore`, `DbSsoLinkIntentStore`, migration `AddSsoCodeStores`), rate limiting on `/exchange` and `/login` (fixed-window, 10/min per client IP), Bicep/Key Vault entries for provider secrets, structured audit log of link/sign-up events (`SsoSignIn`/`SsoSignUp`/`SsoAccountLinkedByEmail`/`SsoProfileLink`/`SsoProfileUnlink`) | Done |
+| **7.5** | Angular UI parity (provider buttons on `LoginComponent`, `SsoCallbackComponent`); updated [Human-User-Testing-Walkthrough.md](Human-User-Testing-Walkthrough.md) and [Deployment-and-Operations-Guide.md](Deployment-and-Operations-Guide.md) | Done |
 
 ## 8. Test Plan
 

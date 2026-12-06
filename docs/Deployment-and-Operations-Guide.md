@@ -220,8 +220,8 @@ The committed [appsettings.json](../Publishing-Tracker/apps/api/src/PublishingTr
 ### 8.2 Secrets (3-tier pattern)
 Provider credentials follow the same three tiers as the JWT key and AI provider keys:
 1. **Local (`dotnet run`):** `dotnet user-secrets --project Publishing-Tracker/apps/api/src/PublishingTracker.Api set "Sso:Providers:google:ClientSecret" "<secret>"` (likewise `Authority` and `ClientId`).
-2. **Containers:** mount files named `Sso__Providers__google__ClientId` and `Sso__Providers__google__ClientSecret` (optionally with a `.secret` or `.txt` suffix) into `/run/secrets/`. `ContainerSecretsConfiguration` maps `__` to `:`. *[docker-compose.secrets.yml](../Publishing-Tracker/apps/api/docker-compose.secrets.yml) does not yet declare these secrets; add them per deployment until Step 7.4.*
-3. **Azure:** store as Key Vault secrets and reference them from App Service settings `Sso__Providers__google__ClientId` / `Sso__Providers__google__ClientSecret` with `@Microsoft.KeyVault(SecretUri=...)`. *The Bicep modules do not yet include these settings (Step 7.4).*
+2. **Containers:** mount files named `Sso__Providers__google__ClientId` and `Sso__Providers__google__ClientSecret` (optionally with a `.secret` or `.txt` suffix) into `/run/secrets/`. `ContainerSecretsConfiguration` maps `__` to `:`. *[docker-compose.secrets.yml](../Publishing-Tracker/apps/api/docker-compose.secrets.yml) does not yet declare these secrets; add them per deployment.*
+3. **Azure:** [keyvault.bicep](../Publishing-Tracker/infra/bicep/modules/keyvault.bicep) (Step 7.4) declares four `@secure()` params — `ssoGoogleClientId`, `ssoGoogleClientSecret`, `ssoMicrosoftClientId`, `ssoMicrosoftClientSecret` — each wired to a conditional Key Vault secret (created only when non-empty): `Sso--Providers--google--ClientId`, `Sso--Providers--google--ClientSecret`, `Sso--Providers--microsoft--ClientId`, `Sso--Providers--microsoft--ClientSecret`. [main.bicep](../Publishing-Tracker/infra/bicep/main.bicep) accepts the same four params and passes them through to the `keyVault` module. Reference the resulting secrets from App Service settings `Sso__Providers__google__ClientId` / `Sso__Providers__google__ClientSecret` (and the Microsoft equivalents) with `@Microsoft.KeyVault(SecretUri=...)` — the `--` separator in the Key Vault secret name maps to `:`/`__` the same way other secrets in this guide do.
 
 ### 8.3 Identity Provider Registration
 For each provider and environment, register the redirect URI **`{ApiBaseUrl}/signin-<key>`** (for example `https://<api-host>/signin-google`). It must be the API's public HTTPS address. Behind a reverse proxy or TLS-terminating ingress, enable forwarded headers so the API builds `https://` redirect URIs.
@@ -229,11 +229,15 @@ For each provider and environment, register the redirect URI **`{ApiBaseUrl}/sig
 ### 8.4 Database Migration
 - Migration `AddUserExternalLogins` must be applied before enabling SSO (`Database:MigrateOnStartup=true`, or apply it as part of the release).
 - **Rollback caveat:** once SSO-only users exist, `Users.PasswordHash` contains `NULL` values and the migration's `Down` (restoring `NOT NULL`) will fail. Treat it as forward-only in production.
+- **Step 7.4 adds migration `AddSsoCodeStores`** (creates `SsoLoginCodes` and `SsoLinkIntentCodes`, the tables backing the shared code store in [§8.5](#85-scaling)). It must also be applied — via the same `Database:MigrateOnStartup=true` mechanism, or as part of the release — before the shared store will function; until it is applied, the `SsoLoginCodes`/`SsoLinkIntentCodes` tables do not exist and any call into `DbSsoCodeStore`/`DbSsoLinkIntentStore` will fail. It has been generated but **not yet applied to any database**. No rollback caveat: both tables hold only short-lived (60s) redemption codes, so `Down` (dropping them) is always safe.
 
-### 8.5 Scaling Constraint
-The one-time sign-in code store (`InMemorySsoCodeStore`) is **process-local**. Run **a single API instance** while SSO is enabled, or pin the `/api/auth/sso/*` routes with session affinity. A shared store for multi-instance deployments is planned in Step 7.4. The short-lived `__pt_sso` handshake cookie is encrypted with ASP.NET Core Data Protection, so multi-instance deployments also need a shared Data Protection key ring.
+### 8.5 Scaling
+As of Step 7.4, the one-time sign-in and account-link codes are stored in the database (`DbSsoCodeStore` / `DbSsoLinkIntentStore`, registered `Scoped` in DI), not in process memory, so **multiple API instances behind a load balancer now share the same redemption state** — no session affinity is required for `/api/auth/sso/*` on that account. (The original `InMemorySsoCodeStore` / `InMemorySsoLinkIntentStore` remain in the codebase for reference but are no longer wired by `AddInfrastructureServices`.) The short-lived `__pt_sso` handshake cookie is still encrypted with ASP.NET Core Data Protection, so multi-instance deployments still need a shared Data Protection key ring regardless of the code-store change.
 
-### 8.6 Runbook Checks
+### 8.6 Rate Limiting
+`POST /api/auth/sso/{provider}/login` and `POST /api/auth/sso/exchange` are rate-limited via ASP.NET Core's `Microsoft.AspNetCore.RateLimiting` middleware: a fixed-window policy named `"sso"`, partitioned per client IP (`RateLimitPartition.GetFixedWindowLimiter`), permits 10 requests/minute per IP with `QueueLimit = 0`. Exceeding it returns `429 Too Many Requests`. Behind a reverse proxy, ensure forwarded headers are configured so `HttpContext.Connection.RemoteIpAddress` reflects the real client IP rather than the proxy's — otherwise all traffic through that proxy shares one rate-limit bucket.
+
+### 8.7 Runbook Checks
 ```bash
 # SSO advertised providers (expect [] when disabled)
 curl -s https://<api-host>/api/auth/sso/providers

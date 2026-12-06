@@ -68,4 +68,43 @@ describe('AuthService', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/login']);
     });
   });
+
+  describe('getSsoProviders', () => {
+    it('should send a GET request to the sso providers endpoint', () => {
+      const mockProviders = [{ name: 'google', displayName: 'Google' }];
+      service.getSsoProviders().subscribe((providers) => {
+        expect(providers).toEqual(mockProviders);
+      });
+
+      const req = httpMock.expectOne('/api/auth/sso/providers');
+      expect(req.request.method).toBe('GET');
+      req.flush(mockProviders);
+    });
+  });
+
+  describe('getSsoLoginUrl', () => {
+    it('should build the relative login URL for a provider', () => {
+      expect(service.getSsoLoginUrl('google')).toBe('/api/auth/sso/google/login');
+    });
+
+    it('should URL-encode the provider name', () => {
+      expect(service.getSsoLoginUrl('a b')).toBe('/api/auth/sso/a%20b/login');
+    });
+  });
+
+  describe('exchangeSsoCode', () => {
+    it('should send a POST request to the exchange endpoint and store the token', () => {
+      const mockResponse = { token: 'sso-token' };
+      spyOn(localStorage, 'setItem');
+
+      service.exchangeSsoCode('the-code').subscribe();
+
+      const req = httpMock.expectOne('/api/auth/sso/exchange');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ code: 'the-code' });
+      req.flush(mockResponse);
+
+      expect(localStorage.setItem).toHaveBeenCalledWith('token', 'sso-token');
+    });
+  });
 });

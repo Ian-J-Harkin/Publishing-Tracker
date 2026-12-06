@@ -6,6 +6,7 @@ import { EditBookComponent } from './features/book/edit-book/edit-book.component
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { LoginComponent } from './features/auth/login/login.component';
 import { RegisterComponent } from './features/auth/register/register.component';
+import { SsoCallbackComponent } from './features/auth/sso-callback/sso-callback.component';
 import { AuthGuard } from './core/guards/auth.guard';
 import { MainLayoutComponent } from './shared/components/main-layout/main-layout.component';
 import { BookPerformanceComponent } from './features/book/book-performance/book-performance.component';
@@ -30,4 +31,5 @@ export const routes: Routes = [
     },
     { path: 'login', component: LoginComponent },
     { path: 'register', component: RegisterComponent },
+    { path: 'auth/sso/callback', component: SsoCallbackComponent },
 ];

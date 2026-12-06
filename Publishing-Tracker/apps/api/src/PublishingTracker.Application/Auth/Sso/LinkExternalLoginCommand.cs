@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Domain;
 using PublishingTracker.Domain.Entities;
@@ -19,11 +20,14 @@ public sealed class LinkExternalLoginCommandHandler : IRequestHandler<LinkExtern
 {
     private readonly IApplicationDbContext _context;
     private readonly IQueryExecutor _queries;
+    private readonly ILogger<LinkExternalLoginCommandHandler> _logger;
 
-    public LinkExternalLoginCommandHandler(IApplicationDbContext context, IQueryExecutor queries)
+    public LinkExternalLoginCommandHandler(
+        IApplicationDbContext context, IQueryExecutor queries, ILogger<LinkExternalLoginCommandHandler> logger)
     {
         _context = context;
         _queries = queries;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(LinkExternalLoginCommand request, CancellationToken cancellationToken)
@@ -56,6 +60,9 @@ public sealed class LinkExternalLoginCommandHandler : IRequestHandler<LinkExtern
 
         _context.Add(UserExternalLogin.Create(user, request.Provider, identity.Issuer, identity.Subject, identity.Email));
         await _context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
+            "SSO audit: provider linked from profile page. Event={Event} UserId={UserId} Provider={Provider} Issuer={Issuer}",
+            "SsoProfileLink", request.UserId, request.Provider, identity.Issuer);
         return Result.Success();
     }
 }

@@ -442,6 +442,45 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.ToTable("UserExternalLogins", (string)null);
                 });
 
+            modelBuilder.Entity("PublishingTracker.Infrastructure.Persistence.Sso.SsoLinkIntentCodeRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("SsoLinkIntentCodes", (string)null);
+                });
+
+            modelBuilder.Entity("PublishingTracker.Infrastructure.Persistence.Sso.SsoLoginCodeRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("SsoLoginCodes", (string)null);
+                });
+
             modelBuilder.Entity("PublishingTracker.Rag.Entities.RagDocumentChunk", b =>
                 {
                     b.Property<int>("Id")

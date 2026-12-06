@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using PublishingTracker.Application.Auth.Sso;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Application.Users.Commands;
@@ -28,7 +29,7 @@ public sealed class LinkExternalLoginCommandTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         _context = new PublishingTrackerDbContext(options);
-        _handler = new LinkExternalLoginCommandHandler(_context, new QueryExecutor());
+        _handler = new LinkExternalLoginCommandHandler(_context, new QueryExecutor(), NullLogger<LinkExternalLoginCommandHandler>.Instance);
     }
 
     public void Dispose()
@@ -129,7 +130,7 @@ public sealed class UnlinkExternalLoginCommandTests : IDisposable
     }
 
     private UnlinkExternalLoginCommandHandler Handler() =>
-        new(_context, new QueryExecutor(), _currentUser);
+        new(_context, new QueryExecutor(), _currentUser, NullLogger<UnlinkExternalLoginCommandHandler>.Instance);
 
     [Fact]
     public async Task WithPassword_UnlinkingOnlyProvider_Succeeds()

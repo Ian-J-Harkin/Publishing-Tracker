@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using PublishingTracker.Application.Common.Interfaces;
 using PublishingTracker.Domain;
 
@@ -12,13 +13,16 @@ public sealed class UnlinkExternalLoginCommandHandler : IRequestHandler<UnlinkEx
     private readonly IApplicationDbContext _context;
     private readonly IQueryExecutor _queries;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ILogger<UnlinkExternalLoginCommandHandler> _logger;
 
     public UnlinkExternalLoginCommandHandler(
-        IApplicationDbContext context, IQueryExecutor queries, ICurrentUserService currentUserService)
+        IApplicationDbContext context, IQueryExecutor queries, ICurrentUserService currentUserService,
+        ILogger<UnlinkExternalLoginCommandHandler> logger)
     {
         _context = context;
         _queries = queries;
         _currentUserService = currentUserService;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(UnlinkExternalLoginCommand request, CancellationToken cancellationToken)
@@ -47,6 +51,9 @@ public sealed class UnlinkExternalLoginCommandHandler : IRequestHandler<UnlinkEx
 
         _context.Remove(link);
         await _context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
+            "SSO audit: provider unlinked from profile page. Event={Event} UserId={UserId} Provider={Provider}",
+            "SsoProfileUnlink", userId.Value, link.Provider);
         return Result.Success();
     }
 }
