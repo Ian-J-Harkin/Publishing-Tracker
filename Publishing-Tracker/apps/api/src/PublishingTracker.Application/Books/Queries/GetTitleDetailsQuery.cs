@@ -54,15 +54,17 @@ public sealed class GetTitleDetailsQueryHandler : IRequestHandler<GetTitleDetail
 
     public async Task<Result<TitleDetailsDto>> Handle(GetTitleDetailsQuery request, CancellationToken cancellationToken)
     {
-        if (_currentUserService.UserId is not int userId)
+        if (_currentUserService.UserId is null)
             return Result<TitleDetailsDto>.Failure("UNAUTHORIZED: Authenticated user required.");
 
         if (request.BookId <= 0)
             return Result<TitleDetailsDto>.Failure("INVALID_ARGUMENT: bookId must be a positive integer.");
 
+        // Isolation comes from the DbContext's global TenantId query filter, not a manual
+        // UserId check here - this stays correct once a tenant has more than one user.
         var book = await _db.Books
             .AsNoTracking()
-            .Where(b => b.Id == request.BookId && b.UserId == userId)
+            .Where(b => b.Id == request.BookId)
             .Include(b => b.Editions)
                 .ThenInclude(e => e.PlatformMetadata)
                     .ThenInclude(pm => pm.Platform)
