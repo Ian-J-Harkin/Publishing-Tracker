@@ -195,7 +195,8 @@ public sealed class GoldenScenarioEndToEndTests
                     Duration: null,
                     MissingFields: ["Narrator", "Duration"],
                     PlatformSummaries: [new PlatformSummaryDto(1, "Kindle Direct", false, null, "B0AUDIO1")])
-            ]);
+            ],
+            Contributors: []);
 
     private static string SerializeDraft(
         string status,

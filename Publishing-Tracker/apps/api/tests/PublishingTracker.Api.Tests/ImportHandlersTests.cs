@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using PublishingTracker.Application.Common.Dtos;
 using PublishingTracker.Application.Common.Interfaces;
@@ -7,6 +8,7 @@ using PublishingTracker.Application.Import.Models;
 using PublishingTracker.Application.Import.Queries;
 using PublishingTracker.Domain.Entities;
 using PublishingTracker.Infrastructure.Persistence;
+using PublishingTracker.Infrastructure.Services;
 
 namespace PublishingTracker.Api.Tests;
 
@@ -16,6 +18,7 @@ public class ImportHandlersTests : IDisposable
     private readonly IQueryExecutor _queries;
     private readonly Mock<IImportQueue> _queue;
     private readonly Mock<ICurrentUserService> _currentUser;
+    private readonly IRawFileStore _rawFileStore;
 
     public ImportHandlersTests()
     {
@@ -28,6 +31,7 @@ public class ImportHandlersTests : IDisposable
         _context = new PublishingTrackerDbContext(options, _currentUser.Object);
         _queries = new QueryExecutor();
         _queue = new Mock<IImportQueue>(MockBehavior.Strict);
+        _rawFileStore = new LocalRawFileStore(new ConfigurationBuilder().Build());
     }
 
     public void Dispose()
@@ -75,7 +79,7 @@ public class ImportHandlersTests : IDisposable
         var tempPath = Path.Combine(Path.GetTempPath(), fileName);
         await File.WriteAllTextAsync(tempPath, "Book Title,Platform\nBook,Platform");
 
-        var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries);
+        var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries, _rawFileStore);
         var mapping = new ColumnMappingDto { BookTitle = "Book Title", Platform = "Platform" };
 
         _queue
@@ -96,6 +100,45 @@ public class ImportHandlersTests : IDisposable
             Assert.Equal("Queued", result.Value!.Status);
             Assert.Equal(fileName, result.Value.FileName);
             Assert.Equal(1, await _context.ImportJobs.CountAsync());
+            Assert.Equal(1, await _context.RawStatementFiles.CountAsync()); // Epic 0.2: retained before enqueueing
+            _queue.VerifyAll();
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public async Task CreateImportJobCommand_WithRetentionDisabledViaConfig_StillEnqueuesWork_ButWritesNoRawStatementFile()
+    {
+        var owner = User.Create("import-owner-no-retention@example.test", "hash", "Import", "Owner", "User");
+        _context.Users.Add(owner);
+        await _context.SaveChangesAsync();
+
+        var fileName = $"{Guid.NewGuid():N}.csv";
+        var tempPath = Path.Combine(Path.GetTempPath(), fileName);
+        await File.WriteAllTextAsync(tempPath, "Book Title,Platform\nBook,Platform");
+
+        var disabledConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ImportRetention:Enabled"] = "false" })
+            .Build();
+        var disabledRawFileStore = new LocalRawFileStore(disabledConfig);
+        var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries, disabledRawFileStore);
+        var mapping = new ColumnMappingDto { BookTitle = "Book Title", Platform = "Platform" };
+
+        _queue
+            .Setup(q => q.EnqueueAsync(It.IsAny<ImportRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask);
+
+        try
+        {
+            var result = await handler.Handle(new CreateImportJobCommand(owner.Id, fileName, tempPath, mapping), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1, await _context.ImportJobs.CountAsync()); // rollback: job still processes as before
+            Assert.Equal(0, await _context.RawStatementFiles.CountAsync()); // but no retention row is written
             _queue.VerifyAll();
         }
         finally
@@ -163,7 +206,7 @@ public class ImportHandlersTests : IDisposable
             var externalFile = Path.Combine(externalDir.FullName, "appsettings.json");
             await File.WriteAllTextAsync(externalFile, "{\"secret\":true}");
 
-            var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries);
+            var handler = new CreateImportJobCommandHandler(_context, _queue.Object, _queries, _rawFileStore);
             var mapping = new ColumnMappingDto { BookTitle = "Title" };
             var result = await handler.Handle(
                 new CreateImportJobCommand(42, "appsettings.json", externalFile, mapping),

@@ -115,7 +115,19 @@ public static class BookEndpoints
             }
             return Results.Ok(result.Value);
         });
+
+        booksGroup.MapPost("/{id:int}/contributors", async (
+            [FromServices] IMediator mediator,
+            int id,
+            AttachContributorDto request,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await mediator.Send(new AttachContributorCommand(id, request.ContributorName, request.Role), cancellationToken);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapCatalogueError(result.ErrorMessage);
+        });
     }
+
+    public record AttachContributorDto(string ContributorName, string Role);
 
     private static IResult MapCatalogueError(string? message)
     {

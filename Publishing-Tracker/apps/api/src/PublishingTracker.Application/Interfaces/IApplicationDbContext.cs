@@ -13,6 +13,9 @@ public interface IApplicationDbContext
     IQueryable<Sale> Sales { get; }
     IQueryable<Platform> Platforms { get; }
     IQueryable<ImportJob> ImportJobs { get; }
+    IQueryable<RawStatementFile> RawStatementFiles { get; }
+    IQueryable<Contributor> Contributors { get; }
+    IQueryable<BookContributor> BookContributors { get; }
 
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;

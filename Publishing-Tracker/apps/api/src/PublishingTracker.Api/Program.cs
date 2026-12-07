@@ -13,7 +13,6 @@ using PublishingTracker.Api.Sso;
 using System.Text;
 using PublishingTracker.Infrastructure.Configuration;
 using PublishingTracker.Infrastructure.Persistence;
-using PublishingTracker.Domain.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddContainerSecrets();
@@ -125,10 +124,6 @@ builder.Services.AddHealthChecks()
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
-// Register Currency Settings
-builder.Services.Configure<CurrencySettings>(
-    builder.Configuration.GetSection(CurrencySettings.SectionName));
 
 var app = builder.Build();
 

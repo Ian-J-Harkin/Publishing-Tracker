@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ICsvReader, CsvReaderService>();
         services.AddScoped<ICurrencyConverterService, StaticCurrencyConverterService>();
         services.AddTransient<IEmailService, EmailService>();
+        services.AddScoped<IRawFileStore, LocalRawFileStore>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)
         {

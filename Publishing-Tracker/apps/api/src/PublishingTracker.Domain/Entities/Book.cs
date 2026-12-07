@@ -29,6 +29,7 @@ public class Book : IEntity
     public User User { get; private set; } = null!;
     public List<Edition> Editions { get; private set; } = new();
     public List<Sale> Sales { get; private set; } = new();
+    public List<BookContributor> Contributors { get; private set; } = new();
 
     // Private constructor for EF Core
     private Book() { }
@@ -120,5 +121,20 @@ public class Book : IEntity
             duration: duration);
         Editions.Add(edition);
         return edition;
+    }
+
+    /// <summary>
+    /// Attaches an already-persisted <see cref="Contributor"/> to this work with a role
+    /// (R-Phase 1 Epic 1.2). The free-text <see cref="Author"/> field is untouched - this is
+    /// additive structured data, not a replacement for it.
+    /// </summary>
+    public BookContributor AddContributor(int contributorId, ContributorRole role)
+    {
+        if (TenantId == 0)
+            throw new InvalidDomainStateException("Book must be assigned to a tenant before adding contributors.");
+
+        var bookContributor = BookContributor.Create(TenantId, Id, contributorId, role);
+        Contributors.Add(bookContributor);
+        return bookContributor;
     }
 }

@@ -25,6 +25,7 @@ namespace PublishingTracker.Api.Tests
             var db = scope.ServiceProvider.GetRequiredService<PublishingTracker.Infrastructure.Persistence.PublishingTrackerDbContext>();
             
             db.Sales.RemoveRange(db.Sales);
+            db.RawStatementFiles.RemoveRange(db.RawStatementFiles);
             db.ImportJobs.RemoveRange(db.ImportJobs);
             db.Books.RemoveRange(db.Books);
             db.Platforms.RemoveRange(db.Platforms);
