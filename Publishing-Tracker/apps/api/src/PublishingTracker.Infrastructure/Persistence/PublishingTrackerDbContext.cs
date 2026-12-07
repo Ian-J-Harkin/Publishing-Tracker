@@ -149,10 +149,10 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
             CurrentTenantId == null || b.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<Edition>().HasQueryFilter(e =>
-            CurrentTenantId == null || e.Book.TenantId == CurrentTenantId);
+            CurrentTenantId == null || e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<PlatformEditionMetadata>().HasQueryFilter(pm =>
-            CurrentTenantId == null || pm.Edition.Book.TenantId == CurrentTenantId);
+            CurrentTenantId == null || pm.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<ImportJob>().HasQueryFilter(j =>
             CurrentTenantId == null || j.TenantId == CurrentTenantId);

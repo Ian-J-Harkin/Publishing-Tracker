@@ -18,6 +18,95 @@ namespace PublishingTracker.Api.Tests
             _factory = factory;
         }
 
+        private async Task<HttpClient> RegisterAndLoginAsync()
+        {
+            var client = _factory.CreateClient();
+            var email = $"import-tenancy-{Guid.NewGuid():N}@example.test";
+
+            var register = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest
+            {
+                Email = email,
+                Password = "Password123!",
+                FirstName = "Import",
+                LastName = "Owner"
+            });
+            register.EnsureSuccessStatusCode();
+
+            var auth = await register.Content.ReadFromJsonAsync<AuthResponse>();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+            return client;
+        }
+
+        private static async Task<ImportJobDto> UploadAndProcessAsync(HttpClient client, string bookTitle, string csvFileName)
+        {
+            var csvContent = $"Book Title,Platform,Sale Date,Quantity,Unit Price,Currency,Order ID\n" +
+                              $"{bookTitle},Shared Platform,2024-01-01,1,10.00,USD,{Guid.NewGuid():N}";
+
+            using var content = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csvContent));
+            fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("text/csv");
+            content.Add(fileContent, "file", csvFileName);
+
+            var uploadResponse = await client.PostAsync("/api/import/upload", content);
+            uploadResponse.EnsureSuccessStatusCode();
+
+            var mapping = new ColumnMappingDto
+            {
+                BookTitle = "Book Title",
+                Platform = "Platform",
+                SaleDate = "Sale Date",
+                Quantity = "Quantity",
+                UnitPrice = "Unit Price",
+                Currency = "Currency",
+                OrderId = "Order ID"
+            };
+
+            var processResponse = await client.PostAsJsonAsync("/api/import/process", new { FileName = csvFileName, Mapping = mapping });
+            Assert.Equal(HttpStatusCode.Accepted, processResponse.StatusCode);
+            var queuedJob = (await processResponse.Content.ReadFromJsonAsync<ImportJobDto>())!;
+
+            var maxWait = TimeSpan.FromSeconds(10);
+            var started = DateTime.UtcNow;
+            ImportJobDto? result = queuedJob;
+            while (DateTime.UtcNow - started < maxWait)
+            {
+                await Task.Delay(200);
+                var statusResponse = await client.GetAsync($"/api/import/status/{queuedJob.Id}");
+                statusResponse.EnsureSuccessStatusCode();
+                result = await statusResponse.Content.ReadFromJsonAsync<ImportJobDto>();
+                if (result?.Status == "Completed" || result?.Status == "Failed")
+                    break;
+            }
+
+            Assert.Equal("Completed", result!.Status);
+            return result;
+        }
+
+        [Fact]
+        public async Task ImportCsvCommand_TwoTenantsImportingTheSameBookTitle_EachGetsItsOwnTenantStampedBook()
+        {
+            // R-Phase 1, Epic 1.1 Story E: ImportCsvCommand pre-fetches/matches books by TenantId,
+            // not UserId, and stamps TenantId on any book it creates - proven here against the
+            // real HTTP + background-worker pipeline, with two tenants importing a colliding title
+            // so a bug that merged them into one book would be caught, not just hidden by luck.
+            var clientA = await RegisterAndLoginAsync();
+            var clientB = await RegisterAndLoginAsync();
+            const string sharedTitle = "Shared Title Book";
+
+            await UploadAndProcessAsync(clientA, sharedTitle, $"{Guid.NewGuid():N}_a.csv");
+            await UploadAndProcessAsync(clientB, sharedTitle, $"{Guid.NewGuid():N}_b.csv");
+
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<PublishingTrackerDbContext>();
+
+            var booksWithSharedTitle = await db.Books.Where(b => b.Title == sharedTitle).ToListAsync();
+            Assert.Equal(2, booksWithSharedTitle.Count);
+
+            var tenantIds = booksWithSharedTitle.Select(b => b.TenantId).Distinct().ToList();
+            Assert.Equal(2, tenantIds.Count); // two separate tenants, not merged into one book
+            Assert.DoesNotContain(0, tenantIds); // neither book was left unstamped
+        }
+
         [Fact]
         public async Task Upload_ValidCsv_ReturnsPreview()
         {

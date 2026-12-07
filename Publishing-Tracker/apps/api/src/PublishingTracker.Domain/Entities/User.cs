@@ -33,6 +33,7 @@ namespace PublishingTracker.Domain.Entities
 
         public int TenantId { get; private set; }
         public Tenant? Tenant { get; private set; }
+        public TenantRole TenantRole { get; private set; }
 
         [Auditable(isCreationTime: true)]
         public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
@@ -122,13 +123,16 @@ namespace PublishingTracker.Domain.Entities
 
         /// <summary>
         /// Assigns this user to a tenant (R-Phase 1). Called once, right after creation, by the
-        /// registration/SSO signup path that creates the user's personal tenant.
+        /// registration/SSO signup path that creates the user's personal tenant. The caller is
+        /// always that tenant's sole, founding member, so the role defaults to Admin; there is no
+        /// invite/membership flow yet to assign Staff.
         /// </summary>
-        public void AssignTenant(Tenant tenant)
+        public void AssignTenant(Tenant tenant, TenantRole role = TenantRole.Admin)
         {
             if (Tenant is not null)
                 throw new InvalidDomainStateException("User is already assigned to a tenant.");
             Tenant = tenant ?? throw new ArgumentNullException(nameof(tenant));
+            TenantRole = role;
         }
 
         /// <summary>

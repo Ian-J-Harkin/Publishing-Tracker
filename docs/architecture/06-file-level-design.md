@@ -32,6 +32,8 @@ All paths are relative to `Publishing-Tracker/apps/api/` unless marked otherwise
 ## R-Phase 1 — Tenancy + Catalogue extension + versioned ingestion
 
 > **Addendum — actual files delivered (2026-12-06, `feature/phase1-tenancy-foundation`):** the tenancy sub-section below is the plan; what actually shipped was narrower — see [R-Phase-1-Tenancy-Foundation.md](../R-Phase-1-Tenancy-Foundation.md). Differences: `Edition.cs`/`Platform.cs`/`PlatformEditionMetadata.cs` were **not** modified to add `TenantId` (filtering goes via `Book.TenantId` instead); `ImportJob.cs` gained `TenantId` instead (not listed below); `User.cs` got `TenantId` only, no role; the test file is `TenancyIsolationTests.cs`, not `TenantIsolationTests.cs`; `CatalogueMcpTools.cs` and `CatalogueTenantScopingTests.cs` were **not touched** — the Agent/MCP track's Catalogue reads remain `UserId`-scoped, not yet tenant-scoped.
+>
+> **Addendum 2 (2026-12-07):** `Edition.cs` and `PlatformEditionMetadata.cs` now do have their own `TenantId` (migration `CompleteTenancyFoundation`) — closing that part of the gap above, though stamped automatically at construction rather than via a separate call. `User.cs` now also has `TenantRole`. `Platform.cs` remains untouched, deliberately (open product question, see ADR 0004). `CatalogueMcpTools.cs`/`CatalogueTenantScopingTests.cs` are still untouched.
 
 ### Tenancy (ADR 0004)
 

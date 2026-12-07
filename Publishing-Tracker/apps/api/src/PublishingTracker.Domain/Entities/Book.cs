@@ -103,8 +103,12 @@ public class Book : IEntity
         int? pageCount = null, string? dimensions = null, decimal? fileSize = null,
         string? narrator = null, TimeSpan? duration = null)
     {
+        if (TenantId == 0)
+            throw new InvalidDomainStateException("Book must be assigned to a tenant before adding editions.");
+
         var edition = new Edition(
             bookId: Id,
+            tenantId: TenantId,
             format: format,
             isbn: isbn,
             publicationDate: publicationDate,

@@ -103,9 +103,9 @@ public static class TwoUserSeedCatalog
         await dbContext.SaveChangesAsync();
 
         dbContext.PlatformEditionMetadata.AddRange(
-            new PlatformEditionMetadata(completeEbook.Id, platform.Id, platformProductId: "B0COMPLETE01", isPublished: true),
-            new PlatformEditionMetadata(audioEdition.Id, platform.Id, platformProductId: "B0AUDIO0001", isPublished: false),
-            new PlatformEditionMetadata(freeEbook.Id, platform.Id, platformProductId: "B0FREE00001", isPublished: true));
+            new PlatformEditionMetadata(completeEbook.Id, userA.TenantId, platform.Id, platformProductId: "B0COMPLETE01", isPublished: true),
+            new PlatformEditionMetadata(audioEdition.Id, userA.TenantId, platform.Id, platformProductId: "B0AUDIO0001", isPublished: false),
+            new PlatformEditionMetadata(freeEbook.Id, userA.TenantId, platform.Id, platformProductId: "B0FREE00001", isPublished: true));
         await dbContext.SaveChangesAsync();
 
         return new SeedCatalogUsers(userA, userB, platform);

@@ -6,6 +6,8 @@
 > - **No `TenantRole` yet.** `User` gained `TenantId` only, not a role field — every tenant today is still 1:1 with its original user, so "admin vs. staff" has nothing to distinguish yet. Add `TenantRole` when multi-user-per-tenant membership is actually built.
 > - **`Edition`/`Platform`/`PlatformEditionMetadata` did not get their own `TenantId` column.** Isolation for these is enforced by filtering through `Book.TenantId` (e.g. `Edition` via `e.Book.TenantId`), not a direct column as this ADR originally specified. This is less exposed to drift (one `TenantId` to keep correct per catalogue item, not three), but it is a real deviation from "`TenantId` is added to ... `Edition` ... `Platform`" above — revisit if a future entity needs to be queried tenant-scoped without an eager `Book` join.
 > - **The Agent/MCP/RAG track's Catalogue reads are NOT yet tenant-scoped.** Despite Addendum 1.C.1 resolving this as a required acceptance criterion, R-Phase 1 did not touch `PublishingTracker.Agent`/`Mcp` — `PublishingTracker.Agent.Tests` stayed at 83/83, unchanged. This remains open and should not be read as done.
+>
+> **Addendum 2 (2026-12-07) — first two gaps above closed:** `TenantRole` (`Admin`/`Staff`) is now on `User`, bootstrapped to `Admin`. `Edition` and `PlatformEditionMetadata` now carry their own direct `TenantId` column (not navigation through `Book`), stamped automatically at creation. `Platform` remains deliberately untouched — see the open product question in this ADR's body below, still unresolved. The Agent/MCP/RAG gap (third bullet above) is still open; sizing it is pending a scope-check read of that codebase.
 
 ## Context
 

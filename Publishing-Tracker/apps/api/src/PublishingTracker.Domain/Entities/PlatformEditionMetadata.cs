@@ -6,6 +6,7 @@ public class PlatformEditionMetadata : IEntity
 {
     public int Id { get; private set; }
     public int EditionId { get; private set; }
+    public int TenantId { get; private set; }
     public int PlatformId { get; private set; }
 
     // Common identifiers
@@ -29,11 +30,12 @@ public class PlatformEditionMetadata : IEntity
 
     private PlatformEditionMetadata() { }
 
-    public PlatformEditionMetadata(int editionId, int platformId, 
-        string? platformProductId = null, string? productUrl = null, 
+    public PlatformEditionMetadata(int editionId, int tenantId, int platformId,
+        string? platformProductId = null, string? productUrl = null,
         bool isPublished = false, string metadataJson = "{}")
     {
         EditionId = editionId;
+        TenantId = tenantId;
         PlatformId = platformId;
         PlatformProductId = platformProductId;
         ProductUrl = productUrl;

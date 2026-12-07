@@ -59,10 +59,14 @@ public class BookRepository : IBookRepository
 
     public async Task<List<BookResponseDto>> GetAllAsync(int userId, string? searchTerm, string? sortBy, string? sortOrder, int page, int pageSize, CancellationToken cancellationToken)
     {
+        // userId is unused here: isolation is enforced entirely by the DbContext's TenantId
+        // global query filter (this method only ever runs within an HTTP request, where
+        // CurrentTenantId is set). A manual b.UserId == userId check would be wrong once a
+        // tenant can have more than one user - it would hide a staff member's own tenant's books.
         var query = _context.Books
             .Include(b => b.Editions)
             .Include(b => b.Sales)
-            .Where(b => b.UserId == userId);
+            .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {

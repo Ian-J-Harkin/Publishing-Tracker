@@ -132,6 +132,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<DateTime?>("PublicationDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -140,6 +143,8 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.HasIndex("BookId");
 
                     b.HasIndex("ISBN");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("BookId", "Format");
 
@@ -270,6 +275,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<DateTime?>("PublishedDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -280,6 +288,8 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.HasIndex("PlatformId");
 
                     b.HasIndex("PlatformProductId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("EditionId", "PlatformId")
                         .IsUnique();
@@ -422,6 +432,11 @@ namespace PublishingTracker.Infrastructure.Migrations
 
                     b.Property<int>("TenantId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("TenantRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -614,6 +629,12 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Book");
                 });
 
@@ -648,6 +669,12 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("PlatformId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Edition");

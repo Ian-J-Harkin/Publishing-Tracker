@@ -20,5 +20,10 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(u => u.TenantId);
+
+        builder.Property(u => u.TenantRole)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(20);
     }
 }

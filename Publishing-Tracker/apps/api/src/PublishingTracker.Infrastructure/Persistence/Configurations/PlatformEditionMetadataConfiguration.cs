@@ -44,8 +44,14 @@ public class PlatformEditionMetadataConfiguration : IEntityTypeConfiguration<Pla
             .HasForeignKey(pm => pm.PlatformId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(pm => pm.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Indexes
         builder.HasIndex(pm => pm.EditionId);
+        builder.HasIndex(pm => pm.TenantId);
         builder.HasIndex(pm => pm.PlatformId);
         builder.HasIndex(pm => new { pm.EditionId, pm.PlatformId })
             .IsUnique();
