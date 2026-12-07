@@ -2,7 +2,7 @@
 
 Royalty-platform companion spec to [R-Phase-0-Royalty-Tracker.md](R-Phase-0-Royalty-Tracker.md). This covers the first R-Phase 1 slice: the data-model and isolation-boundary groundwork, done ahead of any feature work that needs it (import parsers, royalty reconciliation, etc.).
 
-> **Update (2026-12-07):** three of the gaps against this epic's own acceptance criteria (see `docs/architecture/adr/0004-tenancy-model.md`'s addendum) are now closed — `TenantRole`, direct `TenantId` columns on `Edition`/`PlatformEditionMetadata`, and the two manually-`UserId`-filtered call sites. Still open: the Agent/MCP track's Catalogue reads remain `UserId`-scoped, and the cross-tenant isolation test still doesn't sweep writes or every endpoint (tracked separately, Stories C and D).
+> **Update (2026-12-07):** four of the five gaps against this epic's own acceptance criteria (see `docs/architecture/adr/0004-tenancy-model.md`'s addendum) are now closed — `TenantRole`, direct `TenantId` columns on `Edition`/`PlatformEditionMetadata`, the two manually-`UserId`-filtered call sites, and the cross-tenant isolation test now sweeps every read endpoint plus writes (Stories A, B, C, E). Still open: the Agent/MCP track's Catalogue reads remain `UserId`-scoped (Story D, held pending a scope-check read of that codebase).
 
 ## Goal
 
@@ -22,14 +22,13 @@ Replace the single-user (`UserId`) isolation boundary with a `Tenant` boundary, 
 ## Known, explicitly out-of-scope gaps
 
 - **The Agent/MCP/RAG track's Catalogue reads are still `UserId`-scoped**, not tenant-scoped, despite ADR 0004 Addendum 1.C.1 requiring it. Sizing this (Story D) requires a scope-check read of `PublishingTracker.Agent`/`Mcp` first — not yet done.
-- **The cross-tenant isolation test (`TenancyIsolationTests`) only covers reads on one endpoint** (`/api/books` list and by-id). A sweep across every read endpoint, plus cross-tenant writes (update, delete, adding an edition to another tenant's book), is planned as Story C but not yet built.
-
-Everything else that was out-of-scope as of the first version of this doc is now closed (see above).
 
 ## Verification
 
-- `PublishingTracker.Api.Tests`: 172/172 passed (171 + the new `ImportCsvCommand_TwoTenantsImportingTheSameBookTitle_EachGetsItsOwnTenantStampedBook`), including:
-  - `TenancyIsolationTests.TwoFreshRegistrations_GetSeparateTenants_AndCannotSeeEachOthersBooks` — registers two fresh accounts over the real HTTP API, has each create a book, and asserts neither tenant's book list or direct by-id lookup can see the other's book (`404`, not `403` — the global filter hides the row entirely).
-  - `ImportCsvCommand_TwoTenantsImportingTheSameBookTitle_EachGetsItsOwnTenantStampedBook` — two tenants each import a CSV creating a book with the *same* title over the real HTTP + background-worker pipeline; asserts the two resulting `Book` rows carry two distinct, non-zero `TenantId` values (not merged into one book, not left unstamped). Proves the write-side stamping; does not exercise the read-side `TenantId`-vs-`UserId` distinction specifically, since no multi-user-per-tenant flow exists yet to construct that scenario.
+- `PublishingTracker.Api.Tests`: 174/174 passed, including:
+  - `TenancyIsolationTests.TwoFreshRegistrations_GetSeparateTenants_AndCannotSeeEachOthersBooks` — the original single-endpoint case: registers two fresh accounts, has each create a book, and asserts neither tenant's book list or direct by-id lookup can see the other's book (`404`, not `403` — the global filter hides the row entirely).
+  - `TenancyIsolationTests.CrossTenantReads_AcrossEveryExistingReadEndpoint_HideTheOtherTenantsData` (Story C) — sweeps every read endpoint that returns Book/Edition/PlatformEditionMetadata/ImportJob/Sale data (`/{id}/details`, `/{id}/performance`, `/missing-metadata`, `/api/sales?bookId=`, `/api/import/status/{id}`, `/api/import/history`, `/api/dashboard/all`, `/api/dashboard/summary`) and asserts none of it leaks the other tenant's rows.
+  - `TenancyIsolationTests.CrossTenantWrites_UpdateDeleteAndAddEdition_AreBlockedAndLeaveTheOwningTenantUntouched` (Story C) — attempts a cross-tenant update (including one that would add an edition if it succeeded), a cross-tenant sale creation, and a cross-tenant delete; asserts each is rejected and that the owning tenant's book is left with zero editions and zero sales afterward. Both new sweep tests were verified to actually catch a regression: temporarily disabling the `Book` global filter made both fail, confirming they have teeth rather than being vacuously true.
+  - `ImportCsvCommand_TwoTenantsImportingTheSameBookTitle_EachGetsItsOwnTenantStampedBook` (Story E) — two tenants each import a CSV creating a book with the *same* title over the real HTTP + background-worker pipeline; asserts the two resulting `Book` rows carry two distinct, non-zero `TenantId` values (not merged into one book, not left unstamped). Proves the write-side stamping; does not exercise the read-side `TenantId`-vs-`UserId` distinction specifically, since no multi-user-per-tenant flow exists yet to construct that scenario.
 - `PublishingTracker.Agent.Tests`: 83/83 passed, unchanged.
 - Both migrations' backfills verified against disposable `pgvector/pgvector:pg17` containers seeded with pre-existing rows (not just an empty database), confirming correct tenant assignment in each case.
