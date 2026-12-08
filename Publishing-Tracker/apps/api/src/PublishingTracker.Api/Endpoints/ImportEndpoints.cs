@@ -54,6 +54,31 @@ public static class ImportEndpoints
                 : ApiResults.BadRequest(result.ErrorMessage ?? "Processing failed");
         });
 
+        importGroup.MapPost("/statements/process", async (
+            [FromServices] IMediator mediator,
+            ProcessStatementImportRequest request,
+            HttpContext httpContext) =>
+        {
+            if (!httpContext.TryGetUserId(out var userId, out var errorResult))
+                return errorResult!;
+
+            if (!TrySanitizeImportFileName(request.FileName, out var safeFileName))
+                return ApiResults.BadRequest("Invalid file name.");
+
+            var tempDir = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "temp_uploads"));
+            var filePath = Path.GetFullPath(Path.Combine(tempDir, $"{userId}_{safeFileName}"));
+            if (!filePath.StartsWith(tempDir + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                !string.Equals(Path.GetDirectoryName(filePath), tempDir, StringComparison.Ordinal))
+            {
+                return ApiResults.BadRequest("Invalid file path.");
+            }
+
+            var result = await mediator.Send(new CreateStatementImportJobCommand(userId, safeFileName, filePath, request.Source, request.FormatVersion));
+            return result.IsSuccess
+                ? Results.Accepted($"/api/import/status/{result.Value?.Id}", result.Value)
+                : ApiResults.BadRequest(result.ErrorMessage ?? "Processing failed");
+        });
+
         importGroup.MapGet("/status/{jobId}", async (
             [FromServices] IMediator mediator,
             HttpContext httpContext,
@@ -102,4 +127,6 @@ public static class ImportEndpoints
     }
 
     public record ProcessImportRequest(string FileName, ColumnMappingDto Mapping);
+
+    public record ProcessStatementImportRequest(string FileName, string Source, string FormatVersion);
 }

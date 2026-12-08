@@ -44,8 +44,13 @@ public static class DependencyInjection
         {
             FullMode = BoundedChannelFullMode.Wait
         }));
+        services.AddSingleton(Channel.CreateBounded<StatementImportRequest>(new BoundedChannelOptions(100)
+        {
+            FullMode = BoundedChannelFullMode.Wait
+        }));
         services.AddSingleton<ImportBackgroundService>();
         services.AddSingleton<IImportQueue>(sp => sp.GetRequiredService<ImportBackgroundService>());
+        services.AddSingleton<IStatementImportQueue>(sp => sp.GetRequiredService<ImportBackgroundService>());
         services.AddHostedService(sp => sp.GetRequiredService<ImportBackgroundService>());
 
         return services;

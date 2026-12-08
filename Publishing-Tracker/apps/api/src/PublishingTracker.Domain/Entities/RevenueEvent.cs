@@ -1,4 +1,5 @@
 using System;
+using PublishingTracker.Domain.Exceptions;
 
 namespace PublishingTracker.Domain.Entities;
 
@@ -35,6 +36,14 @@ public class RevenueEvent : IEntity
     public decimal Amount { get; private set; }
 
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>
+    /// The catalogue Edition this line was matched to (R-Phase 1 Epic 1.3g), by ISBN or an
+    /// unambiguous title match. Null until matched; stays null forever if the line was instead
+    /// routed to a <see cref="MatchReviewQueueItem"/>.
+    /// </summary>
+    public int? MatchedEditionId { get; private set; }
+    public Edition? MatchedEdition { get; private set; }
 
     public static RevenueEvent Create(
         int tenantId,
@@ -81,6 +90,15 @@ public class RevenueEvent : IEntity
             Amount = amount,
             CreatedAt = DateTime.UtcNow
         };
+    }
+
+    /// <summary>Records the catalogue Edition this line was matched to. Set once per event.</summary>
+    public void SetMatchedEdition(int editionId)
+    {
+        if (MatchedEditionId.HasValue)
+            throw new InvalidDomainStateException("RevenueEvent is already matched to an Edition.");
+
+        MatchedEditionId = editionId;
     }
 
     private RevenueEvent() { }

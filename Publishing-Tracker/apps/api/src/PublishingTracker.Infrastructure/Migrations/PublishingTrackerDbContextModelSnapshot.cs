@@ -483,6 +483,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<int>("ImportJobId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("MatchedEditionId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("PeriodEnd")
                         .HasColumnType("timestamp with time zone");
 
@@ -524,6 +527,8 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ImportJobId");
+
+                    b.HasIndex("MatchedEditionId");
 
                     b.HasIndex("TenantId");
 
@@ -1013,6 +1018,11 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("PublishingTracker.Domain.Entities.Edition", "MatchedEdition")
+                        .WithMany()
+                        .HasForeignKey("MatchedEditionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -1020,6 +1030,8 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ImportJob");
+
+                    b.Navigation("MatchedEdition");
 
                     b.Navigation("Tenant");
                 });

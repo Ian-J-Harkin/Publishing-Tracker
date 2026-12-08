@@ -27,8 +27,14 @@ public sealed class RevenueEventConfiguration : IEntityTypeConfiguration<Revenue
             .HasForeignKey(e => e.ImportJobId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(e => e.MatchedEdition)
+            .WithMany()
+            .HasForeignKey(e => e.MatchedEditionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.ImportJobId);
+        builder.HasIndex(e => e.MatchedEditionId);
         builder.HasIndex(e => new { e.TenantId, e.Source, e.PeriodStart, e.PeriodEnd });
     }
 }
