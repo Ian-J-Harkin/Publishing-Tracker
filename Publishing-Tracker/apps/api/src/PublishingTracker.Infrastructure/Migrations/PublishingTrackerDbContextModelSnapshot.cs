@@ -267,6 +267,53 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.ToTable("ImportJobs");
                 });
 
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.MatchReviewQueueItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ResolvedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ResolvedEditionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RevenueEventId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResolvedByUserId");
+
+                    b.HasIndex("ResolvedEditionId");
+
+                    b.HasIndex("RevenueEventId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("MatchReviewQueueItems");
+                });
+
             modelBuilder.Entity("PublishingTracker.Domain.Entities.Platform", b =>
                 {
                     b.Property<int>("Id")
@@ -879,6 +926,39 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Navigation("Tenant");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.MatchReviewQueueItem", b =>
+                {
+                    b.HasOne("PublishingTracker.Domain.Entities.User", "ResolvedByUser")
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PublishingTracker.Domain.Entities.Edition", "ResolvedEdition")
+                        .WithMany()
+                        .HasForeignKey("ResolvedEditionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PublishingTracker.Domain.Entities.RevenueEvent", "RevenueEvent")
+                        .WithMany()
+                        .HasForeignKey("RevenueEventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ResolvedByUser");
+
+                    b.Navigation("ResolvedEdition");
+
+                    b.Navigation("RevenueEvent");
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.PlatformEditionMetadata", b =>
