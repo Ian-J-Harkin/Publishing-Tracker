@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrencyConverterService, StaticCurrencyConverterService>();
         services.AddTransient<IEmailService, EmailService>();
         services.AddScoped<IRawFileStore, LocalRawFileStore>();
+        services.AddSingleton<IStatementParserRegistry, StatementParserRegistry>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)
         {

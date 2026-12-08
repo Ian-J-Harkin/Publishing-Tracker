@@ -19,6 +19,15 @@ namespace PublishingTracker.Domain.Entities
         public int RecordsFailed { get; private set; }
         public string? ErrorLog { get; private set; }
 
+        /// <summary>
+        /// The statement source declared for this job, e.g. "KDP" or "D2D" (R-Phase 1 Epic 1.3).
+        /// Null for jobs using the generic column-mapped importer, which has no source concept.
+        /// </summary>
+        public string? Source { get; private set; }
+
+        /// <summary>The specific parser format version declared for this job. Null alongside <see cref="Source"/>.</summary>
+        public string? FormatVersion { get; private set; }
+
         public User User { get; private set; } = null!;
 
         public static ImportJob Create(int userId, string fileName)
@@ -76,6 +85,20 @@ namespace PublishingTracker.Domain.Entities
             if (Tenant is not null || TenantId != 0)
                 throw new InvalidDomainStateException("ImportJob is already assigned to a tenant.");
             TenantId = tenantId;
+        }
+
+        /// <summary>Declares the statement source/format this job will be parsed with (R-Phase 1 Epic 1.3).</summary>
+        public void DeclareFormat(string source, string formatVersion)
+        {
+            if (string.IsNullOrWhiteSpace(source))
+                throw new ArgumentException("Source cannot be empty.", nameof(source));
+            if (string.IsNullOrWhiteSpace(formatVersion))
+                throw new ArgumentException("Format version cannot be empty.", nameof(formatVersion));
+            if (Source is not null)
+                throw new InvalidDomainStateException("ImportJob already has a declared format.");
+
+            Source = source.Trim();
+            FormatVersion = formatVersion.Trim();
         }
 
         public void IncrementProcessed() => RecordsProcessed++;

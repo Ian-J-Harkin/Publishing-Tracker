@@ -16,6 +16,7 @@ public interface IApplicationDbContext
     IQueryable<RawStatementFile> RawStatementFiles { get; }
     IQueryable<Contributor> Contributors { get; }
     IQueryable<BookContributor> BookContributors { get; }
+    IQueryable<RevenueEvent> RevenueEvents { get; }
 
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;

@@ -230,6 +230,9 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("FormatVersion")
+                        .HasColumnType("text");
+
                     b.Property<int>("RecordsFailed")
                         .HasColumnType("integer");
 
@@ -238,6 +241,9 @@ namespace PublishingTracker.Infrastructure.Migrations
 
                     b.Property<int>("RecordsSuccessful")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -402,6 +408,81 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("RawStatementFiles");
+                });
+
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.RevenueEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Format")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("ImportJobId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PeriodEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("PeriodStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlatformName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("RawAuthor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RawIdentifier")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("RawTitle")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnitsRefunded")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnitsSold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportJobId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Source", "PeriodStart", "PeriodEnd");
+
+                    b.ToTable("RevenueEvents");
                 });
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.Sale", b =>
@@ -826,6 +907,25 @@ namespace PublishingTracker.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("PublishingTracker.Domain.Entities.RawStatementFile", b =>
+                {
+                    b.HasOne("PublishingTracker.Domain.Entities.ImportJob", "ImportJob")
+                        .WithMany()
+                        .HasForeignKey("ImportJobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PublishingTracker.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportJob");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("PublishingTracker.Domain.Entities.RevenueEvent", b =>
                 {
                     b.HasOne("PublishingTracker.Domain.Entities.ImportJob", "ImportJob")
                         .WithMany()

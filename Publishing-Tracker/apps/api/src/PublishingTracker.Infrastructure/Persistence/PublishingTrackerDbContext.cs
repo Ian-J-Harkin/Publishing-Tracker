@@ -40,6 +40,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     public DbSet<RawStatementFile> RawStatementFiles { get; set; }
     public DbSet<Contributor> Contributors { get; set; }
     public DbSet<BookContributor> BookContributors { get; set; }
+    public DbSet<RevenueEvent> RevenueEvents { get; set; }
     public DbSet<RagDocumentChunk> RagDocumentChunks { get; set; }
 
     // Step 7.4: shared, multi-instance-safe SSO code stores. Not exposed via IApplicationDbContext —
@@ -59,6 +60,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
     IQueryable<RawStatementFile> IApplicationDbContext.RawStatementFiles => RawStatementFiles;
     IQueryable<Contributor> IApplicationDbContext.Contributors => Contributors;
     IQueryable<BookContributor> IApplicationDbContext.BookContributors => BookContributors;
+    IQueryable<RevenueEvent> IApplicationDbContext.RevenueEvents => RevenueEvents;
 
     void IApplicationDbContext.Add<T>(T entity) => Add(entity);
     void IApplicationDbContext.Remove<T>(T entity) => Remove(entity);
@@ -74,6 +76,7 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
         modelBuilder.ApplyConfiguration(new RawStatementFileConfiguration());
         modelBuilder.ApplyConfiguration(new ContributorConfiguration());
         modelBuilder.ApplyConfiguration(new BookContributorConfiguration());
+        modelBuilder.ApplyConfiguration(new RevenueEventConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformEditionMetadataConfiguration());
         modelBuilder.ApplyConfiguration(new RagDocumentChunkConfiguration());
         modelBuilder.ApplyConfiguration(new UserConfiguration());
@@ -174,6 +177,9 @@ public class PublishingTrackerDbContext : DbContext, IApplicationDbContext, IRag
 
         modelBuilder.Entity<BookContributor>().HasQueryFilter(bc =>
             CurrentTenantId == null || bc.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<RevenueEvent>().HasQueryFilter(e =>
+            CurrentTenantId == null || e.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<Sale>().HasQueryFilter(s =>
             CurrentTenantId == null || s.Book.TenantId == CurrentTenantId);
