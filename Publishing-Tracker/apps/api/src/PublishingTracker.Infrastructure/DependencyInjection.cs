@@ -8,6 +8,7 @@ using PublishingTracker.Infrastructure.Authentication;
 using PublishingTracker.Infrastructure.Persistence;
 using PublishingTracker.Infrastructure.Persistence.Repositories;
 using PublishingTracker.Infrastructure.Services;
+using PublishingTracker.Infrastructure.Services.Statements;
 using PublishingTracker.Application.Common.Dtos;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<ICurrencyConverterService, StaticCurrencyConverterService>();
         services.AddTransient<IEmailService, EmailService>();
         services.AddScoped<IRawFileStore, LocalRawFileStore>();
+        services.AddSingleton<IStatementParser, KdpParserV1>();
+        services.AddSingleton<IStatementParser, D2DParserV1>();
         services.AddSingleton<IStatementParserRegistry, StatementParserRegistry>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)

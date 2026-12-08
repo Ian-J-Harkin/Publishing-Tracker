@@ -16,6 +16,12 @@ public interface IStatementParser
     /// <summary>The specific format revision this parser was built and tested against, e.g. "v1".</summary>
     string FormatVersion { get; }
 
+    /// <summary>
+    /// Parses the file into normalized <see cref="RevenueEvent"/> rows. Throws
+    /// <see cref="PublishingTracker.Domain.Exceptions.StatementParseException"/> if the file's
+    /// structure doesn't match this parser's expectations - never returns a partial or guessed
+    /// result for a structural mismatch.
+    /// </summary>
     Task<IReadOnlyList<RevenueEvent>> ParseAsync(
         int tenantId,
         int importJobId,
