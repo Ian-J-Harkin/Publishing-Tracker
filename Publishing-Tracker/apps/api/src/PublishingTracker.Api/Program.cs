@@ -221,6 +221,7 @@ app.MapPlatformEndpoints();
 app.MapDashboardEndpoints();
 app.MapImportEndpoints();
 app.MapUserEndpoints();
+app.MapMatchReviewEndpoints();
 app.MapMcp("/mcp").RequireAuthorization();
 
 // ── Health Check Endpoints ─────────────────────────────────────────
