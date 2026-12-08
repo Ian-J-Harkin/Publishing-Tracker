@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<IStatementParser, KdpParserV1>();
         services.AddSingleton<IStatementParser, D2DParserV1>();
         services.AddSingleton<IStatementParserRegistry, StatementParserRegistry>();
+        services.AddScoped<IImportIdempotencyChecker, ImportIdempotencyChecker>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)
         {
