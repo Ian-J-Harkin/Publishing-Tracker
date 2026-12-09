@@ -53,8 +53,7 @@ public sealed class FindTitlesMissingMetadataQueryHandler
         FindTitlesMissingMetadataQuery request,
         CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId;
-        if (userId is null)
+        if (_currentUserService.UserId is null)
             return Result<MissingMetadataPageDto>.Failure("UNAUTHORIZED: Authenticated user required.");
 
         if (request.Page < 1)
@@ -89,9 +88,10 @@ public sealed class FindTitlesMissingMetadataQueryHandler
             }
         }
 
+        // Isolation comes from the DbContext's global TenantId query filter, not a manual
+        // UserId check here - this stays correct once a tenant has more than one user.
         var books = await _db.Books
             .AsNoTracking()
-            .Where(b => b.UserId == userId.Value)
             .Include(b => b.Editions)
                 .ThenInclude(e => e.PlatformMetadata)
             .OrderBy(b => b.Id)

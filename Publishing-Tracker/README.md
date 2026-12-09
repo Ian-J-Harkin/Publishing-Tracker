@@ -5,10 +5,10 @@ A full-stack application for managing book publications and sales tracking. Buil
 > **Note:** The backend API is currently undergoing a Phase 2 refactor to migrate from a legacy layered architecture to **Clean Architecture** with **CQRS/MediatR**. Some legacy services (like `AuthService`) are actively being dismantled into Commands and Queries. See `Docs_gemini/clean_architecture_phase2_walkthrough.md` for details.
 
 **Tech Stack:**
-- Backend: .NET 9 Web API
+- Backend: .NET 10 Web API
 - Frontend (Primary): React with Vite
 - Frontend (Alternative): Angular
-- Database: SQL Server / Azure SQL
+- Database: PostgreSQL (Npgsql / Azure Database for PostgreSQL)
 - Cloud: Azure
 
 ---
@@ -54,7 +54,7 @@ Publishing-Tracker/
 - [Visual Studio Code](https://code.visualstudio.com/) or [Visual Studio 2022](https://visualstudio.microsoft.com/)
 
 ### Backend (.NET API)
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ### Frontend (React)
 - [Node.js 20.x LTS](https://nodejs.org/)

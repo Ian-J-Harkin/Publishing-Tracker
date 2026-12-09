@@ -21,10 +21,12 @@ public class CreateBookCommandHandler : IRequestHandler<CreateBookCommand, Resul
     public async Task<Result<int>> Handle(CreateBookCommand request, CancellationToken cancellationToken)
     {
         var userId = _currentUserService.UserId;
-        if (userId == null) return Result<int>.Failure("Unauthorized");
+        var tenantId = _currentUserService.TenantId;
+        if (userId == null || tenantId == null) return Result<int>.Failure("Unauthorized");
 
         // 1. Create using Domain logic - Book no longer takes ISBN, PublicationDate, BasePrice
         var book = new Book(userId.Value, request.Title, request.Author, seriesName: null, seriesNumber: null, request.Genre, request.Description);
+        book.AssignTenant(tenantId.Value);
 
         // 2. Add an Edition with the ISBN, PublicationDate, and BasePrice
         if (request.ISBN != null || request.PublicationDate != null || request.BasePrice != null)

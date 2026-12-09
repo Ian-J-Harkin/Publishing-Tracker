@@ -251,7 +251,8 @@ public sealed class LiveSmokeEvalTests(ITestOutputHelper output)
                     MissingBookFields: [],
                     Editions: [
                         new EditionDetailsDto(101, "Audiobook", null, DateTime.UnixEpoch, 29.99m, null, null, null, null, null, ["Narrator"], [])
-                    ]);
+                    ],
+                    Contributors: []);
                 return Task.FromResult<object?>(details);
             });
 

@@ -37,6 +37,22 @@ public static class DevelopmentCatalogSeeder
             userA = User.Create("author-a@example.test", passwordHash, "Author", "Alpha", "User");
             userB ??= User.Create("author-b@example.test", passwordHash, "Author", "Beta", "User");
 
+            // R-Phase 1: each demo author gets their own tenant, matching real registration.
+            // Guarded by TenantId == 0 so re-running the seeder against a partially-seeded
+            // database (userA missing, userB already persisted from an earlier run) stays idempotent.
+            if (userA.TenantId == 0)
+            {
+                var tenantA = Tenant.Create("Author Alpha's Workspace");
+                userA.AssignTenant(tenantA);
+                dbContext.Tenants.Add(tenantA);
+            }
+            if (userB.TenantId == 0)
+            {
+                var tenantB = Tenant.Create("Author Beta's Workspace");
+                userB.AssignTenant(tenantB);
+                dbContext.Tenants.Add(tenantB);
+            }
+
             var platform = await dbContext.Platforms
                 .FirstOrDefaultAsync(p => p.Name == "Kindle Direct", cancellationToken);
             if (platform is null)
@@ -66,6 +82,7 @@ public static class DevelopmentCatalogSeeder
                 genre: "Mystery",
                 description: "A complete mystery novel.",
                 coverImageUrl: "https://cdn.example.test/complete.jpg");
+            completeBook.AssignTenant(userA.TenantId);
             completeBook.AddEdition(EditionFormat.Paperback, isbn: "9780000000001", publicationDate: pubDate, basePrice: 14.99m, pageCount: 310, dimensions: "5.5 x 8.5 in");
             var completeEbook = completeBook.AddEdition(EditionFormat.Ebook, isbn: null, publicationDate: pubDate, basePrice: 4.99m, fileSize: 2.4m);
 
@@ -79,6 +96,7 @@ public static class DevelopmentCatalogSeeder
                 genre: "Fantasy",
                 description: null,
                 coverImageUrl: "   ");
+            missingBookFields.AssignTenant(userA.TenantId);
             missingBookFields.AddEdition(EditionFormat.Hardcover, isbn: "9780000000002", publicationDate: pubDate, basePrice: 24.00m, pageCount: 400, dimensions: "6 x 9 in");
 
             // User A — Book 3: Audiobook missing Narrator & Duration (has PlatformProductId)
@@ -89,6 +107,7 @@ public static class DevelopmentCatalogSeeder
                 genre: "Sci-Fi",
                 description: "Audio edition lacking narrator credit.",
                 coverImageUrl: "https://cdn.example.test/audio.jpg");
+            incompleteAudioBook.AssignTenant(userA.TenantId);
             var audioEdition = incompleteAudioBook.AddEdition(EditionFormat.Audiobook, isbn: null, publicationDate: pubDate, basePrice: 19.99m);
 
             // User A — Book 4: Free promo Ebook (BasePrice = 0.00m is valid)
@@ -99,6 +118,7 @@ public static class DevelopmentCatalogSeeder
                 genre: "Fiction",
                 description: "Free reader magnet.",
                 coverImageUrl: "https://cdn.example.test/promo.jpg");
+            freePromoBook.AssignTenant(userA.TenantId);
             var freeEbook = freePromoBook.AddEdition(EditionFormat.Ebook, isbn: "9780000000004", publicationDate: pubDate, basePrice: 0.00m, fileSize: 1.8m);
 
             // User A — Book 5: Zero editions
@@ -109,6 +129,7 @@ public static class DevelopmentCatalogSeeder
                 genre: "Thriller",
                 description: "Not yet formatted.",
                 coverImageUrl: "https://cdn.example.test/draft.jpg");
+            zeroEditionBook.AssignTenant(userA.TenantId);
 
             // User B — Book 6: Incomplete Hardcover owned exclusively by User B
             var userBBook = new Book(
@@ -118,15 +139,16 @@ public static class DevelopmentCatalogSeeder
                 genre: "History",
                 description: "Private User B title.",
                 coverImageUrl: "https://cdn.example.test/beta.jpg");
+            userBBook.AssignTenant(userB.TenantId);
             userBBook.AddEdition(EditionFormat.Hardcover, isbn: null, publicationDate: pubDate, basePrice: 29.99m, pageCount: null, dimensions: null);
 
             dbContext.Books.AddRange(completeBook, missingBookFields, incompleteAudioBook, freePromoBook, zeroEditionBook, userBBook);
             await dbContext.SaveChangesAsync(cancellationToken);
 
             dbContext.PlatformEditionMetadata.AddRange(
-                new PlatformEditionMetadata(completeEbook.Id, platform.Id, platformProductId: "B0COMPLETE01", isPublished: true),
-                new PlatformEditionMetadata(audioEdition.Id, platform.Id, platformProductId: "B0AUDIO0001", isPublished: false),
-                new PlatformEditionMetadata(freeEbook.Id, platform.Id, platformProductId: "B0FREE00001", isPublished: true));
+                new PlatformEditionMetadata(completeEbook.Id, userA.TenantId, platform.Id, platformProductId: "B0COMPLETE01", isPublished: true),
+                new PlatformEditionMetadata(audioEdition.Id, userA.TenantId, platform.Id, platformProductId: "B0AUDIO0001", isPublished: false),
+                new PlatformEditionMetadata(freeEbook.Id, userA.TenantId, platform.Id, platformProductId: "B0FREE00001", isPublished: true));
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 

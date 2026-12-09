@@ -756,7 +756,8 @@ public sealed class Phase3EvidenceAndValidationTests
                     Duration: null,
                     MissingFields: ["Narrator", "Duration"],
                     PlatformSummaries: [new PlatformSummaryDto(1, "Kindle Direct", false, null, "B0AUDIO1")])
-            ]);
+            ],
+            Contributors: []);
 
     private static EvidenceLedger LedgerWithBook42()
     {

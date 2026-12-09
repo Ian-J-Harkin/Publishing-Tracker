@@ -13,7 +13,6 @@ using PublishingTracker.Api.Sso;
 using System.Text;
 using PublishingTracker.Infrastructure.Configuration;
 using PublishingTracker.Infrastructure.Persistence;
-using PublishingTracker.Domain.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddContainerSecrets();
@@ -126,10 +125,6 @@ builder.Services.AddHealthChecks()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Register Currency Settings
-builder.Services.Configure<CurrencySettings>(
-    builder.Configuration.GetSection(CurrencySettings.SectionName));
-
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -226,6 +221,7 @@ app.MapPlatformEndpoints();
 app.MapDashboardEndpoints();
 app.MapImportEndpoints();
 app.MapUserEndpoints();
+app.MapMatchReviewEndpoints();
 app.MapMcp("/mcp").RequireAuthorization();
 
 // ── Health Check Endpoints ─────────────────────────────────────────

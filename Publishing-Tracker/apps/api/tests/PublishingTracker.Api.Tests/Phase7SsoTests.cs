@@ -485,6 +485,9 @@ public sealed class SsoEndpointsTests : IClassFixture<SsoTestWebAppFactory>
             if (user is null)
             {
                 user = User.CreateExternal("sso-exchange@example.com", "Sso", "User");
+                var tenant = Tenant.Create("sso-exchange@example.com's Workspace");
+                user.AssignTenant(tenant);
+                db.Tenants.Add(tenant);
                 db.Users.Add(user);
                 await db.SaveChangesAsync();
             }

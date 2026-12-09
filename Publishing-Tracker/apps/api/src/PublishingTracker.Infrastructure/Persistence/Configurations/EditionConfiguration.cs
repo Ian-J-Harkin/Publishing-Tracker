@@ -44,6 +44,11 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
             .HasForeignKey(e => e.BookId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(e => e.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(e => e.PlatformMetadata)
             .WithOne(pm => pm.Edition)
             .HasForeignKey(pm => pm.EditionId)
@@ -56,6 +61,7 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
 
         // Indexes
         builder.HasIndex(e => e.BookId);
+        builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => e.ISBN);
         builder.HasIndex(e => new { e.BookId, e.Format });
     }

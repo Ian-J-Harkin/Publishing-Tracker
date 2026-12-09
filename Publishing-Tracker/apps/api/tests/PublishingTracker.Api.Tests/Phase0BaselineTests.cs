@@ -99,8 +99,15 @@ public class Phase0BaselineTests
             userAId = seeded.UserA.Id;
         }
 
+        int userATenantId;
+        await using (var lookupDb = new PublishingTrackerDbContext(options))
+        {
+            userATenantId = (await lookupDb.Users.FindAsync(userAId))!.TenantId;
+        }
+
         var currentUser = new Mock<ICurrentUserService>();
         currentUser.SetupGet(u => u.UserId).Returns(userAId);
+        currentUser.SetupGet(u => u.TenantId).Returns(userATenantId);
 
         await using var scopedDb = new PublishingTrackerDbContext(options, currentUser.Object);
 

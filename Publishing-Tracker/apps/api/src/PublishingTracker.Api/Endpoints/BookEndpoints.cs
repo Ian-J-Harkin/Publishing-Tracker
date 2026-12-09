@@ -115,7 +115,47 @@ public static class BookEndpoints
             }
             return Results.Ok(result.Value);
         });
+
+        booksGroup.MapPost("/{id:int}/contributors", async (
+            [FromServices] IMediator mediator,
+            int id,
+            AttachContributorDto request,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await mediator.Send(new AttachContributorCommand(id, request.ContributorName, request.Role), cancellationToken);
+            return result.IsSuccess ? Results.Ok(result.Value) : MapCatalogueError(result.ErrorMessage);
+        });
+
+        // R-Phase 1 Epic 1.3h: lets the MatchReviewQueue admin flow give an already-catalogued
+        // Book a new Edition (e.g. a new format a statement reported), not just a brand-new Book.
+        booksGroup.MapPost("/{id:int}/editions", async (
+            [FromServices] IMediator mediator,
+            int id,
+            AddEditionDto request,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new AddEditionToBookCommand(
+                id, request.Format, request.ISBN, request.PublicationDate, request.BasePrice,
+                request.PageCount, request.Dimensions, request.FileSize, request.Narrator, request.Duration);
+            var result = await mediator.Send(command, cancellationToken);
+            return result.IsSuccess
+                ? Results.Created($"/api/books/{id}/editions/{result.Value}", result.Value)
+                : ApiResults.NotFound(result.ErrorMessage ?? "Not found");
+        });
     }
+
+    public record AttachContributorDto(string ContributorName, string Role);
+
+    public record AddEditionDto(
+        EditionFormat Format,
+        string? ISBN = null,
+        DateTime? PublicationDate = null,
+        decimal? BasePrice = null,
+        int? PageCount = null,
+        string? Dimensions = null,
+        decimal? FileSize = null,
+        string? Narrator = null,
+        TimeSpan? Duration = null);
 
     private static IResult MapCatalogueError(string? message)
     {

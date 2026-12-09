@@ -42,8 +42,12 @@ public class ImportCsvCommandHandler : IRequestHandler<ImportCsvCommand, Result<
 
         try
         {
-            // Pre-fetch user's books and platforms
-            var userBooks = await _queries.ToListAsync(_db.Books.Where(b => b.UserId == request.UserId), cancellationToken);
+            // Pre-fetch the tenant's books and platforms. Scoped by TenantId, not UserId: this
+            // runs as a background job with no HTTP request context, so the DbContext's global
+            // query filter doesn't apply here - a manual UserId check would also be wrong once a
+            // tenant can have more than one user, since two staff members importing for the same
+            // tenant should be able to match against each other's existing books.
+            var userBooks = await _queries.ToListAsync(_db.Books.Where(b => b.TenantId == job.TenantId), cancellationToken);
             var platforms = await _queries.ToListAsync(_db.Platforms, cancellationToken);
 
             using var fileStream = new FileStream(request.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -66,6 +70,7 @@ public class ImportCsvCommandHandler : IRequestHandler<ImportCsvCommand, Result<
                     if (book == null)
                     {
                         book = new Book(request.UserId, record.BookTitle, "Unknown Author");
+                        book.AssignTenant(job.TenantId);
                         _db.Add(book);
                         await _db.SaveChangesAsync(cancellationToken); 
                         userBooks.Add(book);

@@ -8,6 +8,7 @@ using PublishingTracker.Infrastructure.Authentication;
 using PublishingTracker.Infrastructure.Persistence;
 using PublishingTracker.Infrastructure.Persistence.Repositories;
 using PublishingTracker.Infrastructure.Services;
+using PublishingTracker.Infrastructure.Services.Statements;
 using PublishingTracker.Application.Common.Dtos;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,13 +34,23 @@ public static class DependencyInjection
         services.AddScoped<ICsvReader, CsvReaderService>();
         services.AddScoped<ICurrencyConverterService, StaticCurrencyConverterService>();
         services.AddTransient<IEmailService, EmailService>();
+        services.AddScoped<IRawFileStore, LocalRawFileStore>();
+        services.AddScoped<IStatementParser, KdpParserV1>();
+        services.AddScoped<IStatementParser, D2DParserV1>();
+        services.AddScoped<IStatementParserRegistry, StatementParserRegistry>();
+        services.AddScoped<IImportIdempotencyChecker, ImportIdempotencyChecker>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)
         {
             FullMode = BoundedChannelFullMode.Wait
         }));
+        services.AddSingleton(Channel.CreateBounded<StatementImportRequest>(new BoundedChannelOptions(100)
+        {
+            FullMode = BoundedChannelFullMode.Wait
+        }));
         services.AddSingleton<ImportBackgroundService>();
         services.AddSingleton<IImportQueue>(sp => sp.GetRequiredService<ImportBackgroundService>());
+        services.AddSingleton<IStatementImportQueue>(sp => sp.GetRequiredService<ImportBackgroundService>());
         services.AddHostedService(sp => sp.GetRequiredService<ImportBackgroundService>());
 
         return services;

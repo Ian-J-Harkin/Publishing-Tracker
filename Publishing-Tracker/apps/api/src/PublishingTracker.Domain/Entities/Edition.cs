@@ -15,6 +15,7 @@ public class Edition : IEntity
 {
     public int Id { get; private set; }
     public int BookId { get; private set; }
+    public int TenantId { get; private set; }
     public EditionFormat Format { get; private set; }
     public string? ISBN { get; private set; }
     public DateTime? PublicationDate { get; private set; }
@@ -38,12 +39,13 @@ public class Edition : IEntity
 
     private Edition() { }
 
-    public Edition(int bookId, EditionFormat format, string? isbn = null,
+    public Edition(int bookId, int tenantId, EditionFormat format, string? isbn = null,
         DateTime? publicationDate = null, decimal? basePrice = null,
         int? pageCount = null, string? dimensions = null, decimal? fileSize = null,
         string? narrator = null, TimeSpan? duration = null)
     {
         BookId = bookId;
+        TenantId = tenantId;
         Format = format;
         ISBN = isbn;
         PublicationDate = NormalizeUtc(publicationDate);
