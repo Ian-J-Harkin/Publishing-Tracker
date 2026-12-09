@@ -218,9 +218,13 @@ public sealed class Phase13efgStatementWiringTests : IDisposable
             periodStart: periodStart ?? new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
             periodEnd: periodEnd ?? new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc),
             unitsSold: 1,
-            unitsRefunded: 0,
+            unitsReturned: 0,
+            unitsFree: 0,
             currency: "USD",
-            amount: 1.00m,
+            netReceiptsOriginalCurrency: 1.00m,
+            fxRateApplied: 1.0m,
+            fxSource: RevenueEvent.FxSourceEcbProvisional,
+            amountType: RevenueEvent.AmountTypeNet,
             rawIdentifier: rawIdentifier);
 
     [Fact]
@@ -357,7 +361,8 @@ public sealed class Phase13efgStatementWiringTests : IDisposable
         var seedJob = await CreateJobAsync(1, "KDP", "v1");
         var seeded = RevenueEvent.Create(1, seedJob.Id, "KDP", "Existing Title", "Amazon.com",
             new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc),
-            1, 0, "USD", 1.00m);
+            1, 0, 0, "USD", 1.00m, 1.0m, RevenueEvent.FxSourceEcbProvisional, RevenueEvent.AmountTypeNet);
+
         _context.Add(seeded);
         await _context.SaveChangesAsync();
 

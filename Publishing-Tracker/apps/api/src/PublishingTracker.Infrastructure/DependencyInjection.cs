@@ -35,9 +35,9 @@ public static class DependencyInjection
         services.AddScoped<ICurrencyConverterService, StaticCurrencyConverterService>();
         services.AddTransient<IEmailService, EmailService>();
         services.AddScoped<IRawFileStore, LocalRawFileStore>();
-        services.AddSingleton<IStatementParser, KdpParserV1>();
-        services.AddSingleton<IStatementParser, D2DParserV1>();
-        services.AddSingleton<IStatementParserRegistry, StatementParserRegistry>();
+        services.AddScoped<IStatementParser, KdpParserV1>();
+        services.AddScoped<IStatementParser, D2DParserV1>();
+        services.AddScoped<IStatementParserRegistry, StatementParserRegistry>();
         services.AddScoped<IImportIdempotencyChecker, ImportIdempotencyChecker>();
 
         services.AddSingleton(Channel.CreateBounded<ImportRequest>(new BoundedChannelOptions(100)

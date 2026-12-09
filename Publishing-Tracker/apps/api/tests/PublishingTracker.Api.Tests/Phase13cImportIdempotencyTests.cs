@@ -120,9 +120,13 @@ public sealed class Phase13cImportIdempotencyTests : IDisposable
             periodStart: periodStart,
             periodEnd: periodEnd,
             unitsSold: 1,
-            unitsRefunded: 0,
+            unitsReturned: 0,
+            unitsFree: 0,
             currency: "USD",
-            amount: 1.00m);
+            netReceiptsOriginalCurrency: 1.00m,
+            fxRateApplied: 1.0m,
+            fxSource: RevenueEvent.FxSourceEcbProvisional,
+            amountType: RevenueEvent.AmountTypeNet);
         _context.Add(revenueEvent);
         await _context.SaveChangesAsync();
     }

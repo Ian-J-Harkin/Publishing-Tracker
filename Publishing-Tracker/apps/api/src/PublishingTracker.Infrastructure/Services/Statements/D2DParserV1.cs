@@ -26,6 +26,13 @@ public class D2DParserV1 : IStatementParser
 
     private static readonly Regex MonthlySheetName = new(@"^\d{4}-\d{2}$", RegexOptions.Compiled);
 
+    private readonly ICurrencyConverterService _currencyConverter;
+
+    public D2DParserV1(ICurrencyConverterService currencyConverter)
+    {
+        _currencyConverter = currencyConverter;
+    }
+
     public Task<IReadOnlyList<RevenueEvent>> ParseAsync(
         int tenantId,
         int importJobId,
@@ -126,9 +133,13 @@ public class D2DParserV1 : IStatementParser
                     periodStart: periodStart,
                     periodEnd: periodEnd,
                     unitsSold: (int)units,
-                    unitsRefunded: 0,
+                    unitsReturned: 0, // D2D nets returns into the Units/USD figures already (see class remarks).
+                    unitsFree: 0,
                     currency: "USD",
-                    amount: (decimal)usd,
+                    netReceiptsOriginalCurrency: (decimal)usd,
+                    fxRateApplied: _currencyConverter.GetExchangeRate("USD"),
+                    fxSource: RevenueEvent.FxSourceEcbProvisional,
+                    amountType: RevenueEvent.AmountTypeNet,
                     rawAuthor: author,
                     rawIdentifier: identifier));
             }

@@ -28,9 +28,13 @@ public sealed class Phase13StatementParserScaffoldingTests
             periodStart: periodStart,
             periodEnd: periodEnd,
             unitsSold: 1,
-            unitsRefunded: 0,
+            unitsReturned: 0,
+            unitsFree: 0,
             currency: "USD",
-            amount: 3.65m,
+            netReceiptsOriginalCurrency: 3.65m,
+            fxRateApplied: 1.0m,
+            fxSource: RevenueEvent.FxSourceEcbProvisional,
+            amountType: RevenueEvent.AmountTypeNet,
             rawAuthor: "Marcus Ellery",
             rawIdentifier: "9780000000025",
             format: "Paperback");
@@ -41,7 +45,7 @@ public sealed class Phase13StatementParserScaffoldingTests
         Assert.Equal("Trade Winds", evt.RawTitle);
         Assert.Equal("Amazon.com", evt.PlatformName);
         Assert.Equal("USD", evt.Currency);
-        Assert.Equal(3.65m, evt.Amount);
+        Assert.Equal(3.65m, evt.NetReceiptsOriginalCurrency);
         Assert.Equal("Marcus Ellery", evt.RawAuthor);
         Assert.Equal("9780000000025", evt.RawIdentifier);
         Assert.Equal("Paperback", evt.Format);
@@ -65,9 +69,13 @@ public sealed class Phase13StatementParserScaffoldingTests
             periodStart: start,
             periodEnd: start,
             unitsSold: 0,
-            unitsRefunded: 0,
+            unitsReturned: 0,
+            unitsFree: 0,
             currency: currency,
-            amount: 0m));
+            netReceiptsOriginalCurrency: 0m,
+            fxRateApplied: 1.0m,
+            fxSource: RevenueEvent.FxSourceEcbProvisional,
+            amountType: RevenueEvent.AmountTypeNet));
     }
 
     [Fact]
@@ -85,9 +93,13 @@ public sealed class Phase13StatementParserScaffoldingTests
             periodStart: start,
             periodEnd: end,
             unitsSold: 0,
-            unitsRefunded: 0,
+            unitsReturned: 0,
+            unitsFree: 0,
             currency: "USD",
-            amount: 0m));
+            netReceiptsOriginalCurrency: 0m,
+            fxRateApplied: 1.0m,
+            fxSource: RevenueEvent.FxSourceEcbProvisional,
+            amountType: RevenueEvent.AmountTypeNet));
     }
 
     [Fact]

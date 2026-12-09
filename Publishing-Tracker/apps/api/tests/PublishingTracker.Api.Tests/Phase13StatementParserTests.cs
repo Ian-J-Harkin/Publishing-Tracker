@@ -15,6 +15,8 @@ public sealed class Phase13StatementParserTests
     private const int TenantId = 1;
     private const int ImportJobId = 1;
 
+    private static ICurrencyConverterService CurrencyConverter => new StaticCurrencyConverterService();
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -36,7 +38,7 @@ public sealed class Phase13StatementParserTests
     [Fact]
     public async Task KdpParserV1_ParsesSampleStatement_IntoOneRevenueEventFromTotalEarnings()
     {
-        var parser = new KdpParserV1();
+        var parser = new KdpParserV1(CurrencyConverter);
         using var stream = OpenSample("kdp", "kdp-prior-month-royalties-sample.xlsx");
 
         var events = await parser.ParseAsync(TenantId, ImportJobId, stream);
@@ -49,9 +51,9 @@ public sealed class Phase13StatementParserTests
         Assert.Equal("Amazon.com", evt.PlatformName);
         Assert.Equal("Standard - Paperback", evt.Format);
         Assert.Equal(1, evt.UnitsSold);
-        Assert.Equal(0, evt.UnitsRefunded);
+        Assert.Equal(0, evt.UnitsReturned);
         Assert.Equal("USD", evt.Currency);
-        Assert.Equal(3.65m, evt.Amount);
+        Assert.Equal(3.65m, evt.NetReceiptsOriginalCurrency);
         Assert.Equal(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), evt.PeriodStart);
         Assert.Equal(new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc), evt.PeriodEnd);
     }
@@ -59,7 +61,7 @@ public sealed class Phase13StatementParserTests
     [Fact]
     public async Task KdpParserV1_GivenAWorkbookMissingTotalEarningsTab_FailsLoudly()
     {
-        var parser = new KdpParserV1();
+        var parser = new KdpParserV1(CurrencyConverter);
         using var stream = OpenSample("d2d", "d2d-fy2026-sample.xls");
 
         await Assert.ThrowsAsync<StatementParseException>(() => parser.ParseAsync(TenantId, ImportJobId, stream));
@@ -68,7 +70,7 @@ public sealed class Phase13StatementParserTests
     [Fact]
     public async Task D2DParserV1_ParsesSampleStatement_IntoOneRevenueEventPerMonthlyTab()
     {
-        var parser = new D2DParserV1();
+        var parser = new D2DParserV1(CurrencyConverter);
         using var stream = OpenSample("d2d", "d2d-fy2026-sample.xls");
 
         var events = await parser.ParseAsync(TenantId, ImportJobId, stream);
@@ -82,20 +84,20 @@ public sealed class Phase13StatementParserTests
         Assert.Equal("9780000000025", january.RawIdentifier);
         Assert.Equal("D2D Print", january.PlatformName);
         Assert.Equal(1, january.UnitsSold);
-        Assert.Equal(0, january.UnitsRefunded);
+        Assert.Equal(0, january.UnitsReturned);
         Assert.Equal("USD", january.Currency);
-        Assert.Equal(2.66m, january.Amount);
+        Assert.Equal(2.66m, january.NetReceiptsOriginalCurrency);
         Assert.Equal(new DateTime(2026, 1, 31, 0, 0, 0, DateTimeKind.Utc), january.PeriodEnd);
 
         var october = Assert.Single(events, e => e.PeriodStart == new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
         Assert.Equal("D2D Print", october.PlatformName);
-        Assert.Equal(2.41m, october.Amount);
+        Assert.Equal(2.41m, october.NetReceiptsOriginalCurrency);
     }
 
     [Fact]
     public async Task D2DParserV1_GivenAWorkbookWithNoMonthlyTabs_FailsLoudly()
     {
-        var parser = new D2DParserV1();
+        var parser = new D2DParserV1(CurrencyConverter);
         using var stream = OpenSample("kdp", "kdp-prior-month-royalties-sample.xlsx");
 
         await Assert.ThrowsAsync<StatementParseException>(() => parser.ParseAsync(TenantId, ImportJobId, stream));
@@ -104,8 +106,8 @@ public sealed class Phase13StatementParserTests
     [Fact]
     public async Task StatementParserRegistry_WithBothParsersRegistered_ResolvesEachBySourceAndFormatVersion()
     {
-        var kdp = new KdpParserV1();
-        var d2d = new D2DParserV1();
+        var kdp = new KdpParserV1(CurrencyConverter);
+        var d2d = new D2DParserV1(CurrencyConverter);
         var registry = new StatementParserRegistry([kdp, d2d]);
 
         Assert.Same(kdp, registry.Resolve("KDP", "v1"));

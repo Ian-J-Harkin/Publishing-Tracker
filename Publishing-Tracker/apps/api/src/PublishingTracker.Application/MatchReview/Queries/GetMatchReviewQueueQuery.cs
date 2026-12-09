@@ -17,7 +17,7 @@ public sealed record MatchReviewQueueItemDto(
     string PlatformName,
     DateTime PeriodStart,
     DateTime PeriodEnd,
-    decimal Amount,
+    decimal NetReceiptsOriginalCurrency,
     string Currency);
 
 public sealed record MatchReviewQueuePageDto(
@@ -77,7 +77,7 @@ public class GetMatchReviewQueueQueryHandler : IRequestHandler<GetMatchReviewQue
                          evt.PlatformName,
                          evt.PeriodStart,
                          evt.PeriodEnd,
-                         evt.Amount,
+                         evt.NetReceiptsOriginalCurrency,
                          evt.Currency);
 
         var all = await _queries.ToListAsync(joined, cancellationToken);

@@ -465,8 +465,12 @@ namespace PublishingTracker.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("numeric(18,4)");
+                    b.Property<string>("AmountType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Net");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -480,11 +484,26 @@ namespace PublishingTracker.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<decimal>("FxRateApplied")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,6)")
+                        .HasDefaultValue(1.0m);
+
+                    b.Property<string>("FxSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("ECBProvisional");
+
                     b.Property<int>("ImportJobId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("MatchedEditionId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("NetReceiptsOriginalCurrency")
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<DateTime>("PeriodEnd")
                         .HasColumnType("timestamp with time zone");
@@ -518,7 +537,12 @@ namespace PublishingTracker.Infrastructure.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("UnitsRefunded")
+                    b.Property<int>("UnitsFree")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("UnitsReturned")
                         .HasColumnType("integer");
 
                     b.Property<int>("UnitsSold")

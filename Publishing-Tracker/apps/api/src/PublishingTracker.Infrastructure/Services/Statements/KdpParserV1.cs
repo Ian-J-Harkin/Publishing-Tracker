@@ -24,6 +24,13 @@ public class KdpParserV1 : IStatementParser
 
     private const string TotalEarningsSheetName = "Total Earnings";
 
+    private readonly ICurrencyConverterService _currencyConverter;
+
+    public KdpParserV1(ICurrencyConverterService currencyConverter)
+    {
+        _currencyConverter = currencyConverter;
+    }
+
     public Task<IReadOnlyList<RevenueEvent>> ParseAsync(
         int tenantId,
         int importJobId,
@@ -94,6 +101,8 @@ public class KdpParserV1 : IStatementParser
             if (string.IsNullOrWhiteSpace(title))
                 continue;
 
+            var currency = ExcelRowHelpers.GetString(row, currencyCol);
+
             events.Add(RevenueEvent.Create(
                 tenantId: tenantId,
                 importJobId: importJobId,
@@ -103,9 +112,13 @@ public class KdpParserV1 : IStatementParser
                 periodStart: periodStart,
                 periodEnd: periodEnd,
                 unitsSold: (int)ExcelRowHelpers.GetNumeric(row, unitsSoldCol),
-                unitsRefunded: (int)ExcelRowHelpers.GetNumeric(row, unitsRefundedCol),
-                currency: ExcelRowHelpers.GetString(row, currencyCol),
-                amount: (decimal)ExcelRowHelpers.GetNumeric(row, earningsCol),
+                unitsReturned: (int)ExcelRowHelpers.GetNumeric(row, unitsRefundedCol),
+                unitsFree: 0, // KDP's Total Earnings tab reports no separate free/promotional unit count.
+                currency: currency,
+                netReceiptsOriginalCurrency: (decimal)ExcelRowHelpers.GetNumeric(row, earningsCol),
+                fxRateApplied: _currencyConverter.GetExchangeRate(currency),
+                fxSource: RevenueEvent.FxSourceEcbProvisional,
+                amountType: RevenueEvent.AmountTypeNet,
                 rawAuthor: ExcelRowHelpers.GetString(row, authorCol),
                 rawIdentifier: ExcelRowHelpers.GetString(row, identifierCol),
                 format: formatCol >= 0 ? ExcelRowHelpers.GetString(row, formatCol) : null));

@@ -12,6 +12,11 @@ namespace PublishingTracker.Domain.Entities;
 /// </summary>
 public class RevenueEvent : IEntity
 {
+    public const string AmountTypeGross = "Gross";
+    public const string AmountTypeNet = "Net";
+    public const string FxSourceActualBankReceipt = "ActualBankReceipt";
+    public const string FxSourceEcbProvisional = "ECBProvisional";
+
     public int Id { get; private set; }
     public int TenantId { get; private set; }
     public Tenant? Tenant { get; private set; }
@@ -31,9 +36,36 @@ public class RevenueEvent : IEntity
     public DateTime PeriodStart { get; private set; }
     public DateTime PeriodEnd { get; private set; }
     public int UnitsSold { get; private set; }
-    public int UnitsRefunded { get; private set; }
+    public int UnitsReturned { get; private set; }
+
+    /// <summary>Free/promotional units (e.g. KENP-borrowed or giveaway copies), separate from paid sales.</summary>
+    public int UnitsFree { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
-    public decimal Amount { get; private set; }
+
+    /// <summary>The amount in <see cref="Currency"/>, exactly as the statement reported it - never a converted figure.</summary>
+    public decimal NetReceiptsOriginalCurrency { get; private set; }
+
+    /// <summary>
+    /// The <see cref="Currency"/>-to-USD rate applied at ingestion time (R-Phase 1 Epic 1.3i).
+    /// Always provisional at this stage - see <see cref="FxSource"/>.
+    /// </summary>
+    public decimal FxRateApplied { get; private set; }
+
+    /// <summary>
+    /// <see cref="FxSourceActualBankReceipt"/> or <see cref="FxSourceEcbProvisional"/> (ADR 0007).
+    /// Ingestion (Phase 1) always stamps <see cref="FxSourceEcbProvisional"/>, since no payment has
+    /// been matched yet at this point - only Phase 3's payment-matching can ever promote an event
+    /// to <see cref="FxSourceActualBankReceipt"/>.
+    /// </summary>
+    public string FxSource { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// <see cref="AmountTypeGross"/> or <see cref="AmountTypeNet"/> (ADR 0007). MVP's royalty basis
+    /// is net-receipts-only, so every event is <see cref="AmountTypeNet"/> today; the field exists
+    /// so a future list-price (Gross) basis rule isn't a breaking schema change.
+    /// </summary>
+    public string AmountType { get; private set; } = string.Empty;
 
     public DateTime CreatedAt { get; private set; }
 
@@ -54,9 +86,13 @@ public class RevenueEvent : IEntity
         DateTime periodStart,
         DateTime periodEnd,
         int unitsSold,
-        int unitsRefunded,
+        int unitsReturned,
+        int unitsFree,
         string currency,
-        decimal amount,
+        decimal netReceiptsOriginalCurrency,
+        decimal fxRateApplied,
+        string fxSource,
+        string amountType,
         string? rawAuthor = null,
         string? rawIdentifier = null,
         string? format = null)
@@ -71,6 +107,10 @@ public class RevenueEvent : IEntity
             throw new ArgumentException("Currency is required.", nameof(currency));
         if (periodEnd < periodStart)
             throw new ArgumentException("Period end cannot be before period start.", nameof(periodEnd));
+        if (fxSource != FxSourceActualBankReceipt && fxSource != FxSourceEcbProvisional)
+            throw new ArgumentException($"FxSource must be '{FxSourceActualBankReceipt}' or '{FxSourceEcbProvisional}'.", nameof(fxSource));
+        if (amountType != AmountTypeGross && amountType != AmountTypeNet)
+            throw new ArgumentException($"AmountType must be '{AmountTypeGross}' or '{AmountTypeNet}'.", nameof(amountType));
 
         return new RevenueEvent
         {
@@ -85,9 +125,13 @@ public class RevenueEvent : IEntity
             PeriodStart = periodStart,
             PeriodEnd = periodEnd,
             UnitsSold = unitsSold,
-            UnitsRefunded = unitsRefunded,
+            UnitsReturned = unitsReturned,
+            UnitsFree = unitsFree,
             Currency = currency.Trim(),
-            Amount = amount,
+            NetReceiptsOriginalCurrency = netReceiptsOriginalCurrency,
+            FxRateApplied = fxRateApplied,
+            FxSource = fxSource,
+            AmountType = amountType,
             CreatedAt = DateTime.UtcNow
         };
     }

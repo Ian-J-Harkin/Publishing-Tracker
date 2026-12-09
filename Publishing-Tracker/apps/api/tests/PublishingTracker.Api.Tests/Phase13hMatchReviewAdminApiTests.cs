@@ -54,7 +54,8 @@ public sealed class Phase13hMatchReviewAdminApiTests : IDisposable
             tenantId, job.Id, "KDP", "Trade Winds", "Amazon.com",
             new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc),
-            1, 0, "USD", 3.65m, rawAuthor: "Marcus Ellery", rawIdentifier: "9780000000025");
+            1, 0, 0, "USD", 3.65m, 1.0m, RevenueEvent.FxSourceEcbProvisional, RevenueEvent.AmountTypeNet,
+            rawAuthor: "Marcus Ellery", rawIdentifier: "9780000000025");
         _context.Add(evt);
         await _context.SaveChangesAsync();
 
@@ -83,7 +84,7 @@ public sealed class Phase13hMatchReviewAdminApiTests : IDisposable
         Assert.Equal("Trade Winds", dto.RawTitle);
         Assert.Equal("Marcus Ellery", dto.RawAuthor);
         Assert.Equal("9780000000025", dto.RawIdentifier);
-        Assert.Equal(3.65m, dto.Amount);
+        Assert.Equal(3.65m, dto.NetReceiptsOriginalCurrency);
     }
 
     [Fact]

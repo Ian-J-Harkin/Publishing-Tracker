@@ -8,6 +8,7 @@ public sealed class RevenueEventConfiguration : IEntityTypeConfiguration<Revenue
 {
     public void Configure(EntityTypeBuilder<RevenueEvent> builder)
     {
+        builder.Property(e => e.UnitsFree).HasDefaultValue(0);
         builder.Property(e => e.Source).IsRequired().HasMaxLength(50);
         builder.Property(e => e.RawTitle).IsRequired().HasMaxLength(500);
         builder.Property(e => e.RawAuthor).HasMaxLength(500);
@@ -15,7 +16,10 @@ public sealed class RevenueEventConfiguration : IEntityTypeConfiguration<Revenue
         builder.Property(e => e.PlatformName).IsRequired().HasMaxLength(255);
         builder.Property(e => e.Format).HasMaxLength(50);
         builder.Property(e => e.Currency).IsRequired().HasMaxLength(3);
-        builder.Property(e => e.Amount).HasColumnType("numeric(18,4)");
+        builder.Property(e => e.NetReceiptsOriginalCurrency).HasColumnType("numeric(18,4)");
+        builder.Property(e => e.FxRateApplied).HasColumnType("numeric(18,6)").HasDefaultValue(1.0m);
+        builder.Property(e => e.FxSource).IsRequired().HasMaxLength(20).HasDefaultValue(RevenueEvent.FxSourceEcbProvisional);
+        builder.Property(e => e.AmountType).IsRequired().HasMaxLength(10).HasDefaultValue(RevenueEvent.AmountTypeNet);
 
         builder.HasOne(e => e.Tenant)
             .WithMany()
