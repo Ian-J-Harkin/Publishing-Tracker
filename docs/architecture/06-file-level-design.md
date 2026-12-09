@@ -69,7 +69,9 @@ All paths are relative to `Publishing-Tracker/apps/api/` unless marked otherwise
 
 ### Versioned ingestion pipeline (ADR 0006)
 
-**New:**
+> **Addendum (2026-12-08):** delivered (Epics 1.3a-h) at different paths than sketched below, and with a narrower `RevenueEvent` than planned — see [04-migration-plan.md](04-migration-plan.md) Epic 1.3 addenda and [05-risks-and-open-questions.md](05-risks-and-open-questions.md) for the schema gap. Actual paths: `Domain/Entities/RevenueEvent.cs` and `MatchReviewQueueItem.cs` (not `MatchReviewQueue.cs`); parsers at `Infrastructure/Services/Statements/` (not `.../StatementParsing/`); commands/queries at `Application/Import/Commands/` (`CreateStatementImportJobCommand`, `ProcessStatementImportCommand`) and `Application/MatchReview/` (`ResolveMatchReviewQueueItemCommand`, `DismissMatchReviewQueueItemCommand`, `GetMatchReviewQueueQuery`) rather than a single `Application/Ingestion/` folder; endpoints added to the existing `ImportEndpoints.cs`/`BookEndpoints.cs` plus a new `MatchReviewEndpoints.cs`, not one `IngestionEndpoints.cs`. The `apps/ui-react` `MatchReviewQueuePage` listed below is **not built** - the API exists, the page doesn't.
+
+**New (as originally planned; see addendum above for what actually shipped):**
 - `src/PublishingTracker.Domain/Entities/RevenueEvent.cs` — fields per `02-target-architecture.md` §4 (UnitsSold/Returned/Free, FxRateApplied, FxSource, AmountType, SourceImportJobId).
 - `src/PublishingTracker.Domain/Entities/MatchReviewQueue.cs`
 - `src/PublishingTracker.Application/Common/Interfaces/IStatementParser.cs` — parser contract.
